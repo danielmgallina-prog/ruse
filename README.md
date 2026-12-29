@@ -39,10 +39,12 @@ Não precisa de conta nem de estar no mesmo Wi-Fi. O aparelho de quem criou a me
 
 Toque em "Um celular", coloque os nomes e comece. O aparelho passa de mão em mão e as cartas de cada um ficam escondidas até a pessoa pedir para ver.
 
-**Atalho na tela inicial**
+**Instalar como app**
+
+O jogo pode ser instalado direto do link, sem loja. Depois de instalado, abre em tela cheia e o modo de um celular funciona sem internet.
 
 - iPhone: abra o link no Safari, toque em Compartilhar e em "Adicionar à Tela de Início".
-- Android: no Chrome, abra o menu dos três pontinhos e toque em "Adicionar à tela inicial".
+- Android: no Chrome, abra a engrenagem do jogo e toque em "Instalar app" (ou use o menu dos três pontinhos, "Instalar app").
 
 ## Jogar no Wi-Fi de casa, sem internet
 
@@ -63,7 +65,8 @@ Depois abra no celular o endereço que aparecer no terminal. A porta padrão é 
 | `musica.mp3` | Música de fundo |
 | `peerjs.min.js` | Biblioteca PeerJS (licença MIT), que liga os celulares entre si |
 | `servidor.js` | Servidor opcional para jogar na rede local |
-| `capa.jpg`, `favicon.*`, `icone-180.png` | Capa do link e ícones |
+| `manifest.webmanifest`, `sw.js` | Tornam o jogo instalável e guardam os arquivos para abrir sem internet |
+| `capa.jpg`, `favicon.*`, `icone-*.png` | Capa do link e ícones |
 
 O jogo não tem etapa de compilação nem dependências para instalar: é uma página só, servida pelo GitHub Pages.
 
