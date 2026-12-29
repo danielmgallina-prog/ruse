@@ -419,32 +419,28 @@ button{overflow-wrap:anywhere}
 .sl input::-webkit-slider-thumb{-webkit-appearance:none;width:36px;height:36px;border-radius:50%;background:var(--ac);border:4px solid #111;box-shadow:0 4px 0 #0006}
 .sl input::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:var(--ac);border:4px solid #111}
 .sl input:focus-visible{box-shadow:0 0 0 3px var(--ac)}
-/* abertura: o baralho de perto, no escuro. Espiral girando devagar, corte rápido, leque, e fecha. */
-#intro.dark{background:radial-gradient(120% 90% at 50% 45%,#231a3a 0%,#0c0914 62%,#050408 100%);transition:background .35s}
+/* abertura: o baralho de perto, no escuro. Espiral girando devagar, corte rápido, leque, e fecha.
+   Cada carta leva a conta inteira (câmera + posição) no próprio transform, sem preserve-3d: assim todo navegador desenha igual,
+   e como as cartas são planos paralelos a ordem na página já é a ordem certa de quem fica na frente. */
+#intro.dark{background:radial-gradient(120% 90% at 50% 45%,#231a3a 0%,#0c0914 62%,#050408 100%)}
 #intro.dark #introin{max-width:none;width:100%}
-.dk3{animation:dkfade 5.4s both;height:min(78vh,640px);display:grid;place-items:center;perspective:1000px;perspective-origin:50% 45%;overflow:visible}
-.dk3 .spin{position:relative;width:150px;height:205px;transform-style:preserve-3d;animation:dkcam 5.4s both;will-change:transform}
-.dc{position:absolute;inset:0;border-radius:16px;border:3px solid #fffffff0;overflow:hidden;background:#15121c;transform-origin:50% 128%;backface-visibility:hidden;animation:dkcard 5.4s both;will-change:transform;box-shadow:0 0 0 1px #0009}
+.dk3{animation:dkfade 5.4s both;height:min(78vh,640px);display:grid;place-items:center;overflow:visible}
+.dk3 .spin{position:relative;width:150px;height:205px}
+.dc{position:absolute;inset:0;border-radius:16px;border:3px solid #fffffff0;overflow:hidden;background:#15121c;transform-origin:50% 50%;animation:dkc 5.4s both;will-change:transform;box-shadow:0 0 0 1px #0009}
 .dc img{display:block;width:100%;height:100%;object-fit:cover}
 .dc::after{content:"";position:absolute;inset:0;background:linear-gradient(125deg,#ffffff59 0%,#ffffff00 34%,#ffffff00 70%,#ffffff2e 100%)}
 .dkl{margin-top:0;animation:dkl .5s .5s both;position:relative;z-index:2}
 @keyframes dkl{from{opacity:0;transform:translateY(14px)}}
-@keyframes dkcam{
- 0%{transform:rotate(-50deg) rotateX(80deg) rotateZ(-140deg) scale(.3);animation-timing-function:cubic-bezier(.15,.8,.25,1)}
- 11%{transform:rotate(-24deg) rotateX(73deg) rotateZ(-40deg) scale(.92);animation-timing-function:linear}
- 46%{transform:rotate(-16deg) rotateX(69deg) rotateZ(5deg) scale(1.02);animation-timing-function:cubic-bezier(.75,0,.2,1)}
- 54%{transform:rotate(8deg) rotateX(20deg) rotateZ(6deg) scale(1.08) translateY(95px);animation-timing-function:linear}
- 88%{transform:rotate(2deg) rotateX(14deg) rotateZ(0deg) scale(1.16) translateY(105px);animation-timing-function:cubic-bezier(.6,0,.3,1)}
- 95%{transform:rotate(0deg) rotateX(0deg) rotateZ(0deg) scale(1) translateY(0);animation-timing-function:ease-in}
- 100%{transform:rotate(0deg) rotateX(0deg) rotateZ(0deg) scale(.45) translateY(-40px)}}
 @keyframes dkfade{0%{opacity:0}4%,95%{opacity:1}100%{opacity:0}}
-@keyframes dkcard{
- 0%{transform:translateZ(calc((var(--i) - 15)*1px)) rotateZ(0deg);animation-timing-function:cubic-bezier(.15,.8,.25,1)}
- 11%{transform:translateZ(calc((var(--i) - 15)*19px)) rotateZ(calc(var(--i)*15deg));animation-timing-function:linear}
- 46%{transform:translateZ(calc((var(--i) - 15)*21px)) rotateZ(calc(var(--i)*17.5deg + 40deg));animation-timing-function:cubic-bezier(.75,0,.2,1)}
- 54%{transform:translateZ(calc(var(--i)*1.2px)) rotateZ(calc((var(--i) - 15)*4.6deg));animation-timing-function:linear}
- 88%{transform:translateZ(calc(var(--i)*1.2px)) rotateZ(calc((var(--i) - 15)*5.4deg + 5deg));animation-timing-function:cubic-bezier(.6,0,.3,1)}
- 95%,100%{transform:translateZ(calc(var(--i)*1px)) rotateZ(0deg)}}
+@keyframes dkc{
+ 0%{transform:perspective(1000px) rotate(-55deg) rotateX(74deg) rotateZ(-150deg) scale(0.3) translateY(0px) translateZ(calc((var(--i) - 15)*1px)) translateY(70px) rotateZ(calc(var(--i)*0deg)) translateY(-70px);animation-timing-function:cubic-bezier(.15,.8,.25,1)}
+ 11%{transform:perspective(1000px) rotate(-30deg) rotateX(57deg) rotateZ(-50deg) scale(0.86) translateY(0px) translateZ(calc((var(--i) - 15)*23px)) translateY(70px) rotateZ(calc(var(--i)*13deg)) translateY(-70px);animation-timing-function:linear}
+ 46%{transform:perspective(1000px) rotate(-22deg) rotateX(52deg) rotateZ(-5deg) scale(0.96) translateY(0px) translateZ(calc((var(--i) - 15)*25px)) translateY(70px) rotateZ(calc(var(--i)*15deg + 40deg)) translateY(-70px);animation-timing-function:cubic-bezier(.75,0,.2,1)}
+ 54%{transform:perspective(1000px) rotate(8deg) rotateX(20deg) rotateZ(6deg) scale(1.08) translateY(95px) translateZ(calc(var(--i)*1.2px)) translateY(160px) rotateZ(calc((var(--i) - 15)*4.6deg)) translateY(-160px);animation-timing-function:linear}
+ 88%{transform:perspective(1000px) rotate(2deg) rotateX(14deg) rotateZ(0deg) scale(1.16) translateY(105px) translateZ(calc(var(--i)*1.2px)) translateY(160px) rotateZ(calc((var(--i) - 15)*5.4deg + 5deg)) translateY(-160px);animation-timing-function:cubic-bezier(.6,0,.3,1)}
+ 95%{transform:perspective(1000px) rotate(0deg) rotateX(0deg) rotateZ(0deg) scale(1) translateY(0px) translateZ(calc(var(--i)*1px)) translateY(160px) rotateZ(calc(var(--i)*0deg)) translateY(-160px);animation-timing-function:ease-in}
+ 100%{transform:perspective(1000px) rotate(0deg) rotateX(0deg) rotateZ(0deg) scale(0.45) translateY(-40px) translateZ(calc(var(--i)*1px)) translateY(160px) rotateZ(calc(var(--i)*0deg)) translateY(-160px)}
+}
 .row>button:not(.wide){flex:0 0 auto;white-space:nowrap;overflow-wrap:normal;word-break:normal}.row>.wide,.row>input{flex:1 1 0;min-width:0}
 .rr{justify-content:flex-end;padding:6px 0;gap:6px 8px}.rr .who{flex:1 1 96px}.rr button{flex:0 0 auto;white-space:nowrap;padding:7px 12px}
 #allpass{position:sticky;bottom:10px;z-index:3;box-shadow:0 6px 0 #0006,0 0 0 6px var(--sf)}
