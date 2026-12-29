@@ -506,6 +506,7 @@ function over(S){
   say(S,{k:'win',n:a[0]?a[0].name:null});ev(S,{k:'win',pid:S.winner});return true;
 }
 function nextTurn(S){
+  for(const p of S.players)for(const k of p.cards)delete k.was;
   S.act=null;S.block=null;S.lose=null;S.exch=null;S.passed=[];S.canCh=false;
   if(over(S))return;
   do{S.turn=(S.turn+1)%S.players.length}while(!alive(S.players[S.turn]));
@@ -545,7 +546,9 @@ function challenge(S,chId,clId,role,ifTrue,ifLie,rnd){
   const ch=P(S,chId),c=P(S,clId),i=c.cards.findIndex(k=>!k.dead&&k.r===role),R=th(S).roles[role];
   ev(S,{k:'chal',by:chId,on:clId,role,had:i>=0});
   if(i>=0){
-    S.deck.push(role);shuffle(S.deck,rnd);c.cards[i]={r:S.deck.pop(),dead:false};
+    /* a carta provada volta ao baralho e vem outra; 'was' guarda qual foi provada até a vez passar,
+       para a tela final mostrar a carta que decidiu a partida e não a que veio no lugar */
+    S.deck.push(role);shuffle(S.deck,rnd);c.cards[i]={r:S.deck.pop(),dead:false,was:role};
     say(S,{k:'chalFail',n:ch.name,m:c.name,r:role});
     return loseInf(S,chId,ifTrue,rnd);
   }
@@ -1198,7 +1201,7 @@ function renderHand(){
   const online=mode==='online',wrap=$('handwrap');
   if(S.st==='over'){
     wrap.hidden=false;$('handtitle').textContent=_L('Cartas de todo mundo');
-    setHTML($('hand'),S.players.map(q=>'<p class="mu" style="margin-top:12px">'+esc(q.name)+'</p><div class="hand">'+q.cards.map(c=>cardHTML(c.r,c.dead?'dead':'')).join('')+'</div>').join(''));handKey='';return;
+    setHTML($('hand'),S.players.map(q=>'<p class="mu" style="margin-top:12px">'+esc(q.name)+'</p><div class="hand">'+q.cards.map(c=>cardHTML(c.dead?c.r:(c.was||c.r),c.dead?'dead':'')).join('')+'</div>').join(''));handKey='';return;
   }
   if(!online){wrap.hidden=true;return}
   wrap.hidden=false;
