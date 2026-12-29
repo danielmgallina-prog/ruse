@@ -20,6 +20,7 @@ Jogo de cartas de blefe para 2 a 6 pessoas, feito para jogar com os amigos diret
   | Embaixador | Missionária | Troca cartas com o baralho e bloqueia a extorsão |
   | Condessa | Intercessora | Bloqueia o assassinato |
 
+- **Cartas extras:** além das cinco clássicas, a mesa pode trocar a vaga do Duque por Burocrata, Burguês ou Especulador, e a vaga do Embaixador por Inquisidor, Bufão, Benfeitor ou Socialista. Há presets prontos (Clássico, Reforma, Promos, Fartura, Raras e Sorteio), e cada carta tem sua versão na edição Crente.
 - **Quatro idiomas:** português, inglês, espanhol e francês. Cada celular escolhe o seu na engrenagem, mesmo na mesma mesa.
 - **Dois jeitos de jogar:** vários celulares ou um celular só passando de mão em mão.
 - Regras completas dentro do jogo (botão "?"), diário da partida, música de fundo e efeitos sonoros com volume ajustável.
