@@ -430,6 +430,8 @@ button{overflow-wrap:anywhere}
  55%{transform:translateZ(calc((var(--i) - 7)*21px)) rotateZ(calc(var(--i)*-13deg + 80deg))}
  80%{transform:translateZ(calc(var(--i)*2px)) rotateZ(calc((var(--i) - 7)*10deg))}
  92%,100%{transform:translateZ(calc(var(--i)*1.5px)) rotateZ(0deg)}}
+.row>button:not(.wide){flex:0 0 auto;white-space:nowrap;overflow-wrap:normal;word-break:normal}.row>.wide,.row>input{flex:1 1 0;min-width:0}
+.lgs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lgs button{padding:12px 6px;font-size:15px}.lgs button.on{background:var(--ac);color:#111}
 </style>
 
 <script id="engine">
@@ -468,7 +470,7 @@ function create(list,theme,rnd=Math.random){
   const turn=Math.floor(rnd()*players.length);
   if(players.length===2)players[turn].coins=1;   // regra de 2 jogadores: quem começa tem 1 moeda
   return {phase:'play',theme:TH[theme]?theme:'classico',gid:Math.floor(rnd()*1e9).toString(36)+Date.now().toString(36),v:1,win:1,players,deck,turn,st:'turn',
-    act:null,block:null,lose:null,exch:null,passed:[],canCh:false,winner:null,ev:[],log:['A partida começou. '+players[turn].name+' joga primeiro.']};
+    act:null,block:null,lose:null,exch:null,passed:[],canCh:false,winner:null,ev:[],log:[{k:'start',n:players[turn].name}]};
 }
 function responders(S){
   const a=S.act;if(!a)return [];
@@ -493,7 +495,7 @@ function over(S){
   const a=S.players.filter(alive);
   if(a.length>1)return false;
   S.st='over';S.winner=a[0]?a[0].id:null;S.act=null;S.block=null;S.lose=null;S.exch=null;S.passed=[];
-  say(S,(a[0]?a[0].name:'Ninguém')+' venceu a partida!');ev(S,{k:'win',pid:S.winner});return true;
+  say(S,{k:'win',n:a[0]?a[0].name:null});ev(S,{k:'win',pid:S.winner});return true;
 }
 function nextTurn(S){
   S.act=null;S.block=null;S.lose=null;S.exch=null;S.passed=[];S.canCh=false;
@@ -502,9 +504,9 @@ function nextTurn(S){
   S.st='turn';S.win++;
 }
 function kill(S,p,i){
-  p.cards[i].dead=true;say(S,p.name+' perdeu '+th(S).roles[p.cards[i].r]+'.');
+  p.cards[i].dead=true;say(S,{k:'lost',n:p.name,r:p.cards[i].r});
   const out=!alive(p);ev(S,{k:'lost',pid:p.id,role:p.cards[i].r,out});
-  if(out){p.coins=0;say(S,p.name+' está fora do jogo.')}
+  if(out){p.coins=0;say(S,{k:'out',n:p.name})}
 }
 function loseInf(S,pid,then,rnd){
   const p=P(S,pid),n=live(p);
@@ -524,10 +526,10 @@ function resolve(S,rnd){
   const a=S.act,me=P(S,a.by),tg=a.target?P(S,a.target):null;
   const gain=n=>{me.coins+=n;ev(S,{k:'gain',pid:me.id,n})};
   if(a.t==='renda'){gain(1)}
-  else if(a.t==='ajuda'){gain(2);say(S,me.name+' recebeu '+coins(S,2)+'.')}
-  else if(a.t==='imposto'){gain(3);say(S,me.name+' recebeu '+coins(S,3)+'.')}
+  else if(a.t==='ajuda'){gain(2);say(S,{k:'gain',n:me.name,c:2})}
+  else if(a.t==='imposto'){gain(3);say(S,{k:'gain',n:me.name,c:3})}
   else if(a.t==='golpe'||a.t==='assassinar'){if(tg&&alive(tg))return loseInf(S,tg.id,'end',rnd)}
-  else if(a.t==='extorquir'){if(tg&&alive(tg)){const n=Math.min(2,tg.coins);tg.coins-=n;me.coins+=n;ev(S,{k:'steal',pid:me.id,from:tg.id,n});say(S,me.name+' pegou '+coins(S,n)+' de '+tg.name+'.')}}
+  else if(a.t==='extorquir'){if(tg&&alive(tg)){const n=Math.min(2,tg.coins);tg.coins-=n;me.coins+=n;ev(S,{k:'steal',pid:me.id,from:tg.id,n});say(S,{k:'steal',n:me.name,c:n,m:tg.name})}}
   else if(a.t==='trocar'){S.exch=[S.deck.pop(),S.deck.pop()];S.st='exch';S.win++;return}
   nextTurn(S);
 }
@@ -536,10 +538,10 @@ function challenge(S,chId,clId,role,ifTrue,ifLie,rnd){
   ev(S,{k:'chal',by:chId,on:clId,role,had:i>=0});
   if(i>=0){
     S.deck.push(role);shuffle(S.deck,rnd);c.cards[i]={r:S.deck.pop(),dead:false};
-    say(S,ch.name+' contestou, mas '+c.name+' tinha mesmo '+R+' e troca essa carta por outra do baralho.');
+    say(S,{k:'chalFail',n:ch.name,m:c.name,r:role});
     return loseInf(S,chId,ifTrue,rnd);
   }
-  say(S,ch.name+' contestou e acertou: '+c.name+' não tinha '+R+'.');
+  say(S,{k:'chalOk',n:ch.name,m:c.name,r:role});
   if(ifLie==='refund'){c.coins+=ACTS[S.act.t].cost||0;ifLie='end'}
   loseInf(S,clId,ifLie,rnd);
 }
@@ -554,7 +556,7 @@ function step(S,x,rnd){
     me.coins-=A.cost||0;
     S.act={t:x.a,by:me.id,target:tg?tg.id:null,role:A.role||null};S.block=null;
     ev(S,{k:'act',by:me.id,a:x.a});
-    say(S,me.name+': '+th(S).acts[x.a]+(tg?' em '+tg.name:'')+(A.role?' (diz ter '+th(S).roles[A.role]+')':'')+'.');
+    say(S,Object.assign({k:'act',n:me.name,a:x.a},tg?{m:tg.name}:{},A.role?{r:A.role}:{}));
     if(x.a==='renda'||x.a==='golpe')resolve(S,rnd);
     else{S.st='ract';S.canCh=!!A.role;S.passed=[];S.win++}
     return true;
@@ -566,7 +568,7 @@ function step(S,x,rnd){
       S.passed.push(x.pid);
       if(responders(S).every(id=>S.passed.includes(id))){
         if(S.st==='ract')resolve(S,rnd);
-        else{say(S,'O bloqueio de '+P(S,S.block.by).name+' valeu. A ação não acontece.');ev(S,{k:'blocked',by:S.block.by,role:S.block.role});nextTurn(S)}
+        else{say(S,{k:'blockOk',n:P(S,S.block.by).name});ev(S,{k:'blocked',by:S.block.by,role:S.block.role});nextTurn(S)}
       }
       return true;
     }
@@ -579,7 +581,7 @@ function step(S,x,rnd){
       if(!blockRoles(S,x.pid).includes(x.role))return false;
       S.block={by:x.pid,role:x.role};S.st='rblock';S.passed=[];S.win++;
       ev(S,{k:'block',by:x.pid,role:x.role});
-      say(S,P(S,x.pid).name+' bloqueia dizendo ter '+th(S).roles[x.role]+'.');
+      say(S,{k:'block',n:P(S,x.pid).name,r:x.role});
       return true;
     }
     return false;
@@ -600,7 +602,7 @@ function step(S,x,rnd){
     if(k.length!==slots.length||k.length!==x.keep.length||k.some(i=>!(i>=0&&i<pool.length)))return false;
     slots.forEach((s,n)=>{me.cards[s]={r:pool[k[n]],dead:false}});
     pool.forEach((r,i)=>{if(!k.includes(i))S.deck.push(r)});
-    shuffle(S.deck,rnd);say(S,me.name+' trocou cartas com o baralho.');nextTurn(S);
+    shuffle(S.deck,rnd);say(S,{k:'exch',n:me.name});nextTurn(S);
     return true;
   }
   return false;
@@ -619,6 +621,30 @@ return {ROLES,TH,ACTS,th,create,apply,responders,blockRoles,writer,P,alive,live}
 if(typeof module!=='undefined')module.exports=Engine;
 </script>
 
+<script id="i18n">
+/* tradução em tempo de execução: troca cada trecho de texto (fora das marcações) pelo equivalente no idioma */
+function makeL(D){const cache=new Map(),has=k=>Object.prototype.hasOwnProperty.call(D,k);
+  const tr=seg=>{if(has(seg))return D[seg];const m=seg.match(/^(\s*)([\s\S]*?)(\s*)$/);return has(m[2])?m[1]+D[m[2]]+m[3]:seg};
+  const L=s=>{if(typeof s!=='string')return s;let c=cache.get(s);if(c!==undefined)return c;
+    let out='',buf='',tag=false;
+    for(const ch of s){if(ch==='<'){if(buf){out+=tr(buf);buf=''}tag=true;out+=ch}else if(ch==='>'){if(tag){tag=false;out+=ch}else{out+=buf+ch;buf=''}}else if(tag)out+=ch;else buf+=ch}
+    if(buf)out+=tr(buf);
+    out=out.replace(/(placeholder|aria-label)="([^"]+)"/g,(m,a,v)=>has(v)?a+'="'+D[v]+'"':m);
+    cache.set(s,out);return out};
+  L.tr=tr;return L}
+
+const I18N=(()=>{const DICT={"en":{"Mesa":"Table","Diário":"Log","Corte":"Court","Crente":"Church","Vários celulares":"Several phones","Um celular":"One phone","‹ Voltar":"‹ Back","Voltar":"Back","Sala de espera":"Waiting room","Entrar":"Join","Na mesa":"At the table","Começar partida":"Start game","Quem joga?":"Who's playing?","De 2 a 6 nomes.":"2 to 6 names.","Suas cartas":"Your cards","Encerrar partida":"End game","Diário da partida":"Game log","Regras":"Rules","Ajustes":"Settings","Seu nome":"Your name","Código":"Code","Blefe, moedas e intriga na corte. Duas cartas na mão, e quem ficar por último vence.":"Bluffing, coins and intrigue at court. Two cards in hand, and the last one standing wins.","Blefe em família, no clima da igreja. Dois ministérios na mão, e quem ficar por último vence.":"Family-friendly bluffing with a church feel. Two ministries in hand, and the last one standing wins.","Cobra imposto: +3 moedas. Bloqueia ajuda externa.":"Collects tax: +3 coins. Blocks foreign aid.","Paga 3 e tira uma carta de alguém.":"Pays 3 and makes someone lose a card.","Pega 2 moedas de alguém. Bloqueia extorsão.":"Takes 2 coins from someone. Blocks stealing.","Troca cartas com o baralho. Bloqueia extorsão.":"Swaps cards with the deck. Blocks stealing.","Bloqueia o assassinato.":"Blocks assassination.","pegar renda":"take income","pedir ajuda externa":"take foreign aid","cobrar imposto":"collect tax","v:extorquir":"steal from","v:assassinar":"assassinate","trocar cartas":"exchange cards","dar um golpe em":"launch a coup on","Faz a arrecadação: +3 talentos. Bloqueia doação.":"Takes up the collection: +3 talents. Blocks donation.","Paga 3 e aplica disciplina: tira um ministério de alguém.":"Pays 3 and applies discipline: someone loses a ministry.","Passa a vaquinha: pega 2 talentos de alguém. Bloqueia vaquinha.":"Passes the hat: takes 2 talents from someone. Blocks the hat.","Sai em missão: troca cartas com o baralho. Bloqueia vaquinha.":"Goes on a mission: swaps cards with the deck. Blocks the hat.","Intercede e bloqueia a disciplina.":"Intercedes and blocks discipline.","receber oferta":"receive an offering","pedir doação":"ask for a donation","fazer arrecadação":"take up the collection","passar a vaquinha em":"pass the hat to","aplicar disciplina em":"discipline","sair em missão":"go on a mission","convocar assembleia contra":"call an assembly against","Edição ":""," Edição ":" ","Como funciona":"How it works","Cada um começa com 2 cartas fechadas e 2":"Everyone starts with 2 face-down cards and 2",". O baralho tem 3 cartas de cada personagem.":". The deck has 3 cards of each character.","Na sua vez você faz uma ação. Você pode dizer que é qualquer personagem, tendo ou não a carta.":"On your turn you take one action. You may claim to be any character, whether you hold the card or not.","Contestar:":"Challenge:","qualquer um pode duvidar. Se a pessoa não tiver a carta, ela perde uma. Se tiver, quem duvidou perde uma, e a carta mostrada volta ao baralho e é trocada.":"anyone can call the bluff. If the player doesn't have the card, they lose one. If they do, the challenger loses one, and the revealed card goes back to the deck and is replaced.","Bloquear:":"Block:","alguns personagens barram ações. Bloqueio também pode ser blefe, e também pode ser contestado.":"some characters stop actions. A block can also be a bluff, and it can be challenged too.","Carta perdida fica aberta na mesa. Quem perde as duas sai. O último na mesa vence.":"A lost card stays face up on the table. Lose both and you are out. The last player at the table wins.","Com 2 jogadores, quem começa tem 1":"With 2 players, whoever goes first has 1","em vez de 2.":"instead of 2.","Ações":"Actions",". Ninguém impede.":". Nobody can stop it.","Só":"Only",": pega 2":": takes 2","de alguém.":"from someone."," ou ":" or "," bloqueia.":" blocks."," bloqueiam.":" block.",": paga 3 e o alvo perde uma carta.":": pays 3 and the target loses a card.","bloqueia, e aí o pagamento não volta. Se for contestado e era blefe, o pagamento volta.":"blocks, and then the payment is not refunded. If it is challenged and was a bluff, the payment is refunded.",": compra 2 cartas do baralho, junta com as suas, fica com as que quiser (pode trocar as duas) e devolve 2.":": draws 2 cards from the deck, adds them to their own, keeps the ones they want (both can change) and returns 2.","Paga 7 e o alvo perde uma carta. Não dá para contestar nem bloquear. Com 10":"Pay 7 and the target loses a card. It cannot be challenged or blocked. With 10","ou mais, é obrigatório.":"or more, it is mandatory.","Personagens":"Characters","Jeitos de jogar":"Ways to play","Um celular:":"One phone:","o aparelho passa de mão em mão. Para ver suas cartas, toque no":"the phone is passed around. To see your cards, tap the","ao lado do seu nome.":"next to your name.","Vários celulares, mesmo Wi‑Fi:":"Several phones, same Wi‑Fi:","um computador roda o servidor do jogo e todos abrem o endereço que ele mostra. Não precisa de conta.":"a computer runs the game server and everyone opens the address it shows. No account needed.","Vários celulares, pelo site:":"Several phones, through the site:","um cria a mesa e passa o código de 4 letras ou o link. Não precisa de conta nem do mesmo Wi‑Fi, mas o aparelho de quem criou tem que ficar com o jogo aberto.":"one player creates the table and shares the 4-letter code or the link. No account and no shared Wi‑Fi needed, but the creator's phone must keep the game open.","Vários celulares, pelo link do Claude:":"Several phones, through the Claude link:","cada pessoa precisa estar logada no Claude e ser convidada como Editor no botão de compartilhar.":"each person must be signed in to Claude and invited as Editor from the share button.","Jogador ":"Player ","Coloque pelo menos 2 nomes.":"Enter at least 2 names.","Tem nome repetido. Mude um deles.":"Two names are the same. Change one.","A conexão com a mesa caiu. Tentando de novo…":"Lost the connection to the table. Trying again…","Problema na conexão. Confira a internet.":"Connection problem. Check your internet.","Não achei a mesa ":"Couldn't find table ",". Confira o código, e veja se quem criou está com o jogo aberto.":". Check the code, and make sure the creator has the game open.","Essa mesa está aberta em outro aparelho.":"This table is open on another device.","Reabrindo a mesa…":"Reopening the table…","Você está aqui só como leitor. Peça para quem criou a página te convidar como Editor.":"You are here as a viewer only. Ask the page creator to invite you as Editor.","Não consegui salvar agora. Tente de novo.":"Couldn't save just now. Try again.","Conectando à mesa…":"Connecting to the table…","Ainda não consegui conectar. Confira a internet ou o Wi‑Fi.":"Still couldn't connect. Check your internet or Wi‑Fi.","Não consegui carregar a conexão. Confira a internet.":"Couldn't load the connection. Check your internet.","Sem conexão com a mesa. Neste link, cada pessoa precisa estar logada no Claude e ter sido convidada como Editor.":"No connection to the table. On this link, each person must be signed in to Claude and invited as Editor.","A conexão com a mesa caiu. Feche e abra a página de novo.":"Lost the connection to the table. Close the page and open it again.","Sem nome":"No name","Código da mesa":"Table code","Copiar link":"Copy link","Sair":"Leave","Criar mesa":"Create table","No mesmo Wi‑Fi, abram:":"On the same Wi‑Fi, open:","Aqui cada um precisa de conta Claude e convite como":"Here everyone needs a Claude account and an invite as",". Os detalhes estão em Regras.":". Details are under Rules.","Editor":"Editor","você":"you","Ninguém entrou ainda.":"Nobody has joined yet.","Mudar nome":"Change name","Tem gente demais: o máximo é 6. Tire alguém no ×.":"Too many people: the limit is 6. Remove someone with ×.","Entre na mesa para poder começar.":"Join the table to be able to start.","Precisa de 2 a 6 jogadores.":"You need 2 to 6 players.","Quando todo mundo estiver na lista, é só começar.":"When everyone is on the list, just start.","Escreva seu nome.":"Type your name.","Ainda conectando. Espere um instante.":"Still connecting. Wait a moment.","O código tem 4 letras.":"The code has 4 letters.","Link copiado":"Link copied","Embaralhando":"Shuffling"," começa!":" goes first!"," bloqueia como ":" blocks as ","Bloqueio valeu":"Block stands"," tinha mesmo ":" really had "," duvidou e se deu mal.":" doubted and paid for it.","Era blefe!":"It was a bluff!"," não tinha ":" didn't have "," acertou.":" was right."," perdeu ":" lost ","Fora do jogo!":"Out of the game!"," venceu!":" wins!","Toque de novo para encerrar":"Tap again to end","Passar":"Pass","Contestar":"Challenge","Ninguém":"Nobody","Fim de jogo.":"Game over.","Nova partida":"New game","Sua vez!":"Your turn!","Vez de ":"Turn: ",": em quem?":": on whom?","Aguardando ":"Waiting for "," jogar":" to play","Com 10":"With 10"," ou mais, ":" or more, ","é obrigatório.":"is mandatory.","faltam ":"need ","Ver minhas cartas":"See my cards","Sou ":"I'm ","Alguém contesta?":"Anyone challenging?","Alguém reage?":"Any reaction?","Alguém bloqueia?":"Anyone blocking?","Resposta enviada. Aguardando os outros":"Answer sent. Waiting for the others","Ninguém reage · segue o jogo":"Nobody reacts · carry on","Você perde uma carta":"You lose a card"," perde uma carta":" loses a card","Escolha suas cartas":"Choose your cards"," está trocando cartas":" is exchanging cards","Toque abaixo na carta que vai perder.":"Tap below the card you will lose.","Marque abaixo as cartas que ficam com você.":"Mark below the cards you keep.","Passe o celular para ":"Pass the phone to ","Escolha":"Choose","para ficar. Toque na carta para ver a função.":"to keep. Tap a card to see what it does.","Vai ficar":"Keeping","Ficar com esta":"Keep this one","Ficar com essas":"Keep these","Escolha qual perder. ":"Choose which one to lose. ","Toque na carta para ver a função.":"Tap a card to see what it does.","Perder esta":"Lose this one","Cartas de todo mundo":"Everyone's cards","Você está assistindo":"You are watching","Você não está nesta partida. Na próxima você entra.":"You are not in this game. You'll join the next one.","Antes de começar, cada um vê suas cartas.":"Before starting, everyone looks at their cards.","· mostrar":"· show","Cartas de ":"Cards: ","Vi · passar para ":"Seen · pass to ","Vi · começar o jogo":"Seen · start the game","olha a tela agora.":"looks at the screen now.","Esconder e devolver":"Hide and hand back"," bloqueia":" blocks"," quer ":" wants to ","decidindo":"deciding","Efeitos sonoros":"Sound effects","Música":"Music","Pronto":"Done","Idioma":"Language"},"es":{"Mesa":"Mesa","Diário":"Diario","Corte":"Corte","Crente":"Creyente","Vários celulares":"Varios móviles","Um celular":"Un móvil","‹ Voltar":"‹ Volver","Voltar":"Volver","Sala de espera":"Sala de espera","Entrar":"Entrar","Na mesa":"En la mesa","Começar partida":"Empezar partida","Quem joga?":"¿Quién juega?","De 2 a 6 nomes.":"De 2 a 6 nombres.","Suas cartas":"Tus cartas","Encerrar partida":"Terminar partida","Diário da partida":"Diario de la partida","Regras":"Reglas","Ajustes":"Ajustes","Seu nome":"Tu nombre","Código":"Código","Blefe, moedas e intriga na corte. Duas cartas na mão, e quem ficar por último vence.":"Faroles, monedas e intriga en la corte. Dos cartas en la mano, y gana quien quede al final.","Blefe em família, no clima da igreja. Dois ministérios na mão, e quem ficar por último vence.":"Faroles en familia, con ambiente de iglesia. Dos ministerios en la mano, y gana quien quede al final.","Cobra imposto: +3 moedas. Bloqueia ajuda externa.":"Cobra impuesto: +3 monedas. Bloquea la ayuda externa.","Paga 3 e tira uma carta de alguém.":"Paga 3 y le quita una carta a alguien.","Pega 2 moedas de alguém. Bloqueia extorsão.":"Le quita 2 monedas a alguien. Bloquea la extorsión.","Troca cartas com o baralho. Bloqueia extorsão.":"Cambia cartas con el mazo. Bloquea la extorsión.","Bloqueia o assassinato.":"Bloquea el asesinato.","pegar renda":"cobrar ingreso","pedir ajuda externa":"pedir ayuda externa","cobrar imposto":"cobrar impuesto","v:extorquir":"extorsionar a","v:assassinar":"asesinar a","trocar cartas":"cambiar cartas","dar um golpe em":"dar un golpe a","Faz a arrecadação: +3 talentos. Bloqueia doação.":"Hace la colecta: +3 talentos. Bloquea la donación.","Paga 3 e aplica disciplina: tira um ministério de alguém.":"Paga 3 y aplica disciplina: le quita un ministerio a alguien.","Passa a vaquinha: pega 2 talentos de alguém. Bloqueia vaquinha.":"Pasa la vaquita: le quita 2 talentos a alguien. Bloquea la vaquita.","Sai em missão: troca cartas com o baralho. Bloqueia vaquinha.":"Sale de misión: cambia cartas con el mazo. Bloquea la vaquita.","Intercede e bloqueia a disciplina.":"Intercede y bloquea la disciplina.","receber oferta":"recibir ofrenda","pedir doação":"pedir donación","fazer arrecadação":"hacer la colecta","passar a vaquinha em":"pasar la vaquita a","aplicar disciplina em":"aplicar disciplina a","sair em missão":"salir de misión","convocar assembleia contra":"convocar asamblea contra","Edição ":"Edición "," Edição ":" Edición ","Como funciona":"Cómo funciona","Cada um começa com 2 cartas fechadas e 2":"Cada uno empieza con 2 cartas boca abajo y 2",". O baralho tem 3 cartas de cada personagem.":". El mazo tiene 3 cartas de cada personaje.","Na sua vez você faz uma ação. Você pode dizer que é qualquer personagem, tendo ou não a carta.":"En tu turno haces una acción. Puedes decir que eres cualquier personaje, tengas o no la carta.","Contestar:":"Dudar:","qualquer um pode duvidar. Se a pessoa não tiver a carta, ela perde uma. Se tiver, quem duvidou perde uma, e a carta mostrada volta ao baralho e é trocada.":"cualquiera puede dudar. Si la persona no tiene la carta, pierde una. Si la tiene, quien dudó pierde una, y la carta mostrada vuelve al mazo y se cambia.","Bloquear:":"Bloquear:","alguns personagens barram ações. Bloqueio também pode ser blefe, e também pode ser contestado.":"algunos personajes frenan acciones. El bloqueo también puede ser un farol, y también se puede dudar de él.","Carta perdida fica aberta na mesa. Quem perde as duas sai. O último na mesa vence.":"La carta perdida queda boca arriba en la mesa. Quien pierde las dos, sale. Gana el último en la mesa.","Com 2 jogadores, quem começa tem 1":"Con 2 jugadores, quien empieza tiene 1","em vez de 2.":"en vez de 2.","Ações":"Acciones",". Ninguém impede.":". Nadie lo impide.","Só":"Solo",": pega 2":": quita 2","de alguém.":"a alguien."," ou ":" o "," bloqueia.":" bloquea."," bloqueiam.":" bloquean.",": paga 3 e o alvo perde uma carta.":": paga 3 y el objetivo pierde una carta.","bloqueia, e aí o pagamento não volta. Se for contestado e era blefe, o pagamento volta.":"bloquea, y entonces el pago no se devuelve. Si se duda y era farol, el pago se devuelve.",": compra 2 cartas do baralho, junta com as suas, fica com as que quiser (pode trocar as duas) e devolve 2.":": roba 2 cartas del mazo, las junta con las suyas, se queda con las que quiera (puede cambiar las dos) y devuelve 2.","Paga 7 e o alvo perde uma carta. Não dá para contestar nem bloquear. Com 10":"Paga 7 y el objetivo pierde una carta. No se puede dudar ni bloquear. Con 10","ou mais, é obrigatório.":"o más, es obligatorio.","Personagens":"Personajes","Jeitos de jogar":"Formas de jugar","Um celular:":"Un móvil:","o aparelho passa de mão em mão. Para ver suas cartas, toque no":"el móvil pasa de mano en mano. Para ver tus cartas, toca el","ao lado do seu nome.":"al lado de tu nombre.","Vários celulares, mesmo Wi‑Fi:":"Varios móviles, mismo Wi‑Fi:","um computador roda o servidor do jogo e todos abrem o endereço que ele mostra. Não precisa de conta.":"un ordenador ejecuta el servidor del juego y todos abren la dirección que muestra. No hace falta cuenta.","Vários celulares, pelo site:":"Varios móviles, por la web:","um cria a mesa e passa o código de 4 letras ou o link. Não precisa de conta nem do mesmo Wi‑Fi, mas o aparelho de quem criou tem que ficar com o jogo aberto.":"uno crea la mesa y pasa el código de 4 letras o el enlace. No hace falta cuenta ni el mismo Wi‑Fi, pero el móvil de quien la creó tiene que dejar el juego abierto.","Vários celulares, pelo link do Claude:":"Varios móviles, por el enlace de Claude:","cada pessoa precisa estar logada no Claude e ser convidada como Editor no botão de compartilhar.":"cada persona tiene que haber iniciado sesión en Claude y ser invitada como Editor en el botón de compartir.","Jogador ":"Jugador ","Coloque pelo menos 2 nomes.":"Pon al menos 2 nombres.","Tem nome repetido. Mude um deles.":"Hay un nombre repetido. Cambia uno.","A conexão com a mesa caiu. Tentando de novo…":"Se cayó la conexión con la mesa. Intentando de nuevo…","Problema na conexão. Confira a internet.":"Problema de conexión. Revisa internet.","Não achei a mesa ":"No encontré la mesa ",". Confira o código, e veja se quem criou está com o jogo aberto.":". Revisa el código y comprueba que quien la creó tiene el juego abierto.","Essa mesa está aberta em outro aparelho.":"Esta mesa está abierta en otro dispositivo.","Reabrindo a mesa…":"Reabriendo la mesa…","Você está aqui só como leitor. Peça para quem criou a página te convidar como Editor.":"Estás aquí solo como lector. Pide a quien creó la página que te invite como Editor.","Não consegui salvar agora. Tente de novo.":"No pude guardar ahora. Inténtalo de nuevo.","Conectando à mesa…":"Conectando con la mesa…","Ainda não consegui conectar. Confira a internet ou o Wi‑Fi.":"Aún no pude conectar. Revisa internet o el Wi‑Fi.","Não consegui carregar a conexão. Confira a internet.":"No pude cargar la conexión. Revisa internet.","Sem conexão com a mesa. Neste link, cada pessoa precisa estar logada no Claude e ter sido convidada como Editor.":"Sin conexión con la mesa. En este enlace, cada persona tiene que haber iniciado sesión en Claude y haber sido invitada como Editor.","A conexão com a mesa caiu. Feche e abra a página de novo.":"Se cayó la conexión con la mesa. Cierra y abre la página de nuevo.","Sem nome":"Sin nombre","Código da mesa":"Código de la mesa","Copiar link":"Copiar enlace","Sair":"Salir","Criar mesa":"Crear mesa","No mesmo Wi‑Fi, abram:":"En el mismo Wi‑Fi, abrid:","Aqui cada um precisa de conta Claude e convite como":"Aquí cada uno necesita cuenta de Claude e invitación como",". Os detalhes estão em Regras.":". Los detalles están en Reglas.","Editor":"Editor","você":"tú","Ninguém entrou ainda.":"Todavía no ha entrado nadie.","Mudar nome":"Cambiar nombre","Tem gente demais: o máximo é 6. Tire alguém no ×.":"Hay demasiada gente: el máximo es 6. Quita a alguien con ×.","Entre na mesa para poder começar.":"Entra en la mesa para poder empezar.","Precisa de 2 a 6 jogadores.":"Hacen falta de 2 a 6 jugadores.","Quando todo mundo estiver na lista, é só começar.":"Cuando todos estén en la lista, ya puedes empezar.","Escreva seu nome.":"Escribe tu nombre.","Ainda conectando. Espere um instante.":"Todavía conectando. Espera un momento.","O código tem 4 letras.":"El código tiene 4 letras.","Link copiado":"Enlace copiado","Embaralhando":"Barajando"," começa!":" empieza!"," bloqueia como ":" bloquea como ","Bloqueio valeu":"El bloqueo vale"," tinha mesmo ":" sí tenía "," duvidou e se deu mal.":" dudó y le salió mal.","Era blefe!":"¡Era un farol!"," não tinha ":" no tenía "," acertou.":" acertó."," perdeu ":" perdió ","Fora do jogo!":"¡Fuera del juego!"," venceu!":" ganó!","Toque de novo para encerrar":"Toca de nuevo para terminar","Passar":"Pasar","Contestar":"Dudar","Ninguém":"Nadie","Fim de jogo.":"Fin del juego.","Nova partida":"Nueva partida","Sua vez!":"¡Tu turno!","Vez de ":"Turno de ",": em quem?":": ¿a quién?","Aguardando ":"Esperando a "," jogar":" (su turno)","Com 10":"Con 10"," ou mais, ":" o más, ","é obrigatório.":"es obligatorio.","faltam ":"faltan ","Ver minhas cartas":"Ver mis cartas","Sou ":"Soy ","Alguém contesta?":"¿Alguien duda?","Alguém reage?":"¿Alguien reacciona?","Alguém bloqueia?":"¿Alguien bloquea?","Resposta enviada. Aguardando os outros":"Respuesta enviada. Esperando a los demás","Ninguém reage · segue o jogo":"Nadie reacciona · sigue el juego","Você perde uma carta":"Pierdes una carta"," perde uma carta":" pierde una carta","Escolha suas cartas":"Elige tus cartas"," está trocando cartas":" está cambiando cartas","Toque abaixo na carta que vai perder.":"Toca abajo la carta que vas a perder.","Marque abaixo as cartas que ficam com você.":"Marca abajo las cartas que te quedas.","Passe o celular para ":"Pasa el móvil a ","Escolha":"Elige","para ficar. Toque na carta para ver a função.":"para quedarte. Toca la carta para ver su función.","Vai ficar":"Se queda","Ficar com esta":"Quedarme con esta","Ficar com essas":"Quedarme con estas","Escolha qual perder. ":"Elige cuál perder. ","Toque na carta para ver a função.":"Toca la carta para ver su función.","Perder esta":"Perder esta","Cartas de todo mundo":"Cartas de todos","Você está assistindo":"Estás mirando","Você não está nesta partida. Na próxima você entra.":"No estás en esta partida. En la próxima entras.","Antes de começar, cada um vê suas cartas.":"Antes de empezar, cada uno ve sus cartas.","· mostrar":"· mostrar","Cartas de ":"Cartas de ","Vi · passar para ":"Visto · pasar a ","Vi · começar o jogo":"Visto · empezar el juego","olha a tela agora.":"mira la pantalla ahora.","Esconder e devolver":"Ocultar y devolver"," bloqueia":" bloquea"," quer ":" quiere ","decidindo":"decidiendo","Efeitos sonoros":"Efectos de sonido","Música":"Música","Pronto":"Listo","Idioma":"Idioma"},"fr":{"Mesa":"Table","Diário":"Journal","Corte":"Cour","Crente":"Église","Vários celulares":"Plusieurs téléphones","Um celular":"Un téléphone","‹ Voltar":"‹ Retour","Voltar":"Retour","Sala de espera":"Salle d'attente","Entrar":"Entrer","Na mesa":"À la table","Começar partida":"Lancer la partie","Quem joga?":"Qui joue ?","De 2 a 6 nomes.":"De 2 à 6 noms.","Suas cartas":"Vos cartes","Encerrar partida":"Arrêter la partie","Diário da partida":"Journal de la partie","Regras":"Règles","Ajustes":"Réglages","Seu nome":"Votre nom","Código":"Code","Blefe, moedas e intriga na corte. Duas cartas na mão, e quem ficar por último vence.":"Bluff, pièces et intrigues à la cour. Deux cartes en main, et le dernier en jeu gagne.","Blefe em família, no clima da igreja. Dois ministérios na mão, e quem ficar por último vence.":"Du bluff en famille, ambiance d'église. Deux ministères en main, et le dernier en jeu gagne.","Cobra imposto: +3 moedas. Bloqueia ajuda externa.":"Perçoit la taxe : +3 pièces. Bloque l'aide étrangère.","Paga 3 e tira uma carta de alguém.":"Paie 3 et fait perdre une carte à quelqu'un.","Pega 2 moedas de alguém. Bloqueia extorsão.":"Prend 2 pièces à quelqu'un. Bloque l'extorsion.","Troca cartas com o baralho. Bloqueia extorsão.":"Échange des cartes avec la pioche. Bloque l'extorsion.","Bloqueia o assassinato.":"Bloque l'assassinat.","pegar renda":"prendre un revenu","pedir ajuda externa":"demander une aide étrangère","cobrar imposto":"percevoir la taxe","v:extorquir":"extorquer","v:assassinar":"assassiner","trocar cartas":"échanger des cartes","dar um golpe em":"lancer un coup contre","Faz a arrecadação: +3 talentos. Bloqueia doação.":"Fait la collecte : +3 talents. Bloque le don.","Paga 3 e aplica disciplina: tira um ministério de alguém.":"Paie 3 et applique la discipline : quelqu'un perd un ministère.","Passa a vaquinha: pega 2 talentos de alguém. Bloqueia vaquinha.":"Passe la cagnotte : prend 2 talents à quelqu'un. Bloque la cagnotte.","Sai em missão: troca cartas com o baralho. Bloqueia vaquinha.":"Part en mission : échange des cartes avec la pioche. Bloque la cagnotte.","Intercede e bloqueia a disciplina.":"Intercède et bloque la discipline.","receber oferta":"recevoir une offrande","pedir doação":"demander un don","fazer arrecadação":"faire la collecte","passar a vaquinha em":"passer la cagnotte à","aplicar disciplina em":"appliquer la discipline à","sair em missão":"partir en mission","convocar assembleia contra":"convoquer une assemblée contre","Edição ":"Édition "," Edição ":" Édition ","Como funciona":"Comment ça marche","Cada um começa com 2 cartas fechadas e 2":"Chacun commence avec 2 cartes cachées et 2",". O baralho tem 3 cartas de cada personagem.":". La pioche contient 3 cartes de chaque personnage.","Na sua vez você faz uma ação. Você pode dizer que é qualquer personagem, tendo ou não a carta.":"À votre tour, vous faites une action. Vous pouvez prétendre être n'importe quel personnage, que vous ayez la carte ou non.","Contestar:":"Contester :","qualquer um pode duvidar. Se a pessoa não tiver a carta, ela perde uma. Se tiver, quem duvidou perde uma, e a carta mostrada volta ao baralho e é trocada.":"n'importe qui peut douter. Si la personne n'a pas la carte, elle en perd une. Si elle l'a, celui qui a douté en perd une, et la carte montrée retourne dans la pioche et est remplacée.","Bloquear:":"Bloquer :","alguns personagens barram ações. Bloqueio também pode ser blefe, e também pode ser contestado.":"certains personnages arrêtent des actions. Un blocage peut aussi être du bluff, et il peut aussi être contesté.","Carta perdida fica aberta na mesa. Quem perde as duas sai. O último na mesa vence.":"Une carte perdue reste visible sur la table. Qui perd les deux est éliminé. Le dernier à la table gagne.","Com 2 jogadores, quem começa tem 1":"À 2 joueurs, celui qui commence a 1","em vez de 2.":"au lieu de 2.","Ações":"Actions",". Ninguém impede.":". Personne ne peut l'empêcher.","Só":"Seulement",": pega 2":" : prend 2","de alguém.":"à quelqu'un."," ou ":" ou "," bloqueia.":" bloque."," bloqueiam.":" bloquent.",": paga 3 e o alvo perde uma carta.":" : paie 3 et la cible perd une carte.","bloqueia, e aí o pagamento não volta. Se for contestado e era blefe, o pagamento volta.":"bloque, et le paiement n'est alors pas rendu. Si c'est contesté et que c'était du bluff, le paiement est rendu.",": compra 2 cartas do baralho, junta com as suas, fica com as que quiser (pode trocar as duas) e devolve 2.":" : pioche 2 cartes, les ajoute aux siennes, garde celles de son choix (les deux peuvent changer) et en rend 2.","Paga 7 e o alvo perde uma carta. Não dá para contestar nem bloquear. Com 10":"Payez 7 et la cible perd une carte. Impossible de contester ou de bloquer. Avec 10","ou mais, é obrigatório.":"ou plus, c'est obligatoire.","Personagens":"Personnages","Jeitos de jogar":"Façons de jouer","Um celular:":"Un téléphone :","o aparelho passa de mão em mão. Para ver suas cartas, toque no":"le téléphone passe de main en main. Pour voir vos cartes, touchez l'","ao lado do seu nome.":"à côté de votre nom.","Vários celulares, mesmo Wi‑Fi:":"Plusieurs téléphones, même Wi‑Fi :","um computador roda o servidor do jogo e todos abrem o endereço que ele mostra. Não precisa de conta.":"un ordinateur fait tourner le serveur du jeu et tout le monde ouvre l'adresse affichée. Pas besoin de compte.","Vários celulares, pelo site:":"Plusieurs téléphones, par le site :","um cria a mesa e passa o código de 4 letras ou o link. Não precisa de conta nem do mesmo Wi‑Fi, mas o aparelho de quem criou tem que ficar com o jogo aberto.":"un joueur crée la table et donne le code de 4 lettres ou le lien. Pas besoin de compte ni du même Wi‑Fi, mais le téléphone du créateur doit garder le jeu ouvert.","Vários celulares, pelo link do Claude:":"Plusieurs téléphones, par le lien Claude :","cada pessoa precisa estar logada no Claude e ser convidada como Editor no botão de compartilhar.":"chaque personne doit être connectée à Claude et invitée comme Éditeur via le bouton de partage.","Jogador ":"Joueur ","Coloque pelo menos 2 nomes.":"Entrez au moins 2 noms.","Tem nome repetido. Mude um deles.":"Un nom est en double. Changez-en un.","A conexão com a mesa caiu. Tentando de novo…":"Connexion à la table perdue. Nouvel essai…","Problema na conexão. Confira a internet.":"Problème de connexion. Vérifiez internet.","Não achei a mesa ":"Table introuvable : ",". Confira o código, e veja se quem criou está com o jogo aberto.":". Vérifiez le code, et que le créateur a bien le jeu ouvert.","Essa mesa está aberta em outro aparelho.":"Cette table est ouverte sur un autre appareil.","Reabrindo a mesa…":"Réouverture de la table…","Você está aqui só como leitor. Peça para quem criou a página te convidar como Editor.":"Vous êtes ici en lecture seule. Demandez au créateur de la page de vous inviter comme Éditeur.","Não consegui salvar agora. Tente de novo.":"Impossible d'enregistrer pour l'instant. Réessayez.","Conectando à mesa…":"Connexion à la table…","Ainda não consegui conectar. Confira a internet ou o Wi‑Fi.":"Toujours pas connecté. Vérifiez internet ou le Wi‑Fi.","Não consegui carregar a conexão. Confira a internet.":"Impossible de charger la connexion. Vérifiez internet.","Sem conexão com a mesa. Neste link, cada pessoa precisa estar logada no Claude e ter sido convidada como Editor.":"Pas de connexion à la table. Avec ce lien, chaque personne doit être connectée à Claude et invitée comme Éditeur.","A conexão com a mesa caiu. Feche e abra a página de novo.":"Connexion à la table perdue. Fermez la page et rouvrez-la.","Sem nome":"Sans nom","Código da mesa":"Code de la table","Copiar link":"Copier le lien","Sair":"Quitter","Criar mesa":"Créer une table","No mesmo Wi‑Fi, abram:":"Sur le même Wi‑Fi, ouvrez :","Aqui cada um precisa de conta Claude e convite como":"Ici chacun a besoin d’un compte Claude et d’une invitation comme",". Os detalhes estão em Regras.":". Les détails sont dans Règles.","Editor":"Éditeur","você":"vous","Ninguém entrou ainda.":"Personne n'est encore entré.","Mudar nome":"Changer de nom","Tem gente demais: o máximo é 6. Tire alguém no ×.":"Trop de monde : le maximum est 6. Retirez quelqu'un avec ×.","Entre na mesa para poder começar.":"Rejoignez la table pour pouvoir commencer.","Precisa de 2 a 6 jogadores.":"Il faut de 2 à 6 joueurs.","Quando todo mundo estiver na lista, é só começar.":"Quand tout le monde est dans la liste, lancez la partie.","Escreva seu nome.":"Écrivez votre nom.","Ainda conectando. Espere um instante.":"Connexion en cours. Patientez un instant.","O código tem 4 letras.":"Le code a 4 lettres.","Link copiado":"Lien copié","Embaralhando":"Mélange"," começa!":" commence !"," bloqueia como ":" bloque en tant que ","Bloqueio valeu":"Blocage réussi"," tinha mesmo ":" avait bien "," duvidou e se deu mal.":" a douté et le paie.","Era blefe!":"C'était du bluff !"," não tinha ":" n'avait pas "," acertou.":" avait raison."," perdeu ":" a perdu ","Fora do jogo!":"Éliminé !"," venceu!":" gagne !","Toque de novo para encerrar":"Touchez encore pour arrêter","Passar":"Passer","Contestar":"Contester","Ninguém":"Personne","Fim de jogo.":"Fin de la partie.","Nova partida":"Nouvelle partie","Sua vez!":"À vous !","Vez de ":"Tour de ",": em quem?":" : sur qui ?","Aguardando ":"En attente de "," jogar":" (son tour)","Com 10":"Avec 10"," ou mais, ":" ou plus, ","é obrigatório.":"est obligatoire.","faltam ":"manque ","Ver minhas cartas":"Voir mes cartes","Sou ":"Je suis ","Alguém contesta?":"Quelqu'un conteste ?","Alguém reage?":"Quelqu'un réagit ?","Alguém bloqueia?":"Quelqu'un bloque ?","Resposta enviada. Aguardando os outros":"Réponse envoyée. En attente des autres","Ninguém reage · segue o jogo":"Personne ne réagit · on continue","Você perde uma carta":"Vous perdez une carte"," perde uma carta":" perd une carte","Escolha suas cartas":"Choisissez vos cartes"," está trocando cartas":" échange des cartes","Toque abaixo na carta que vai perder.":"Touchez ci-dessous la carte que vous perdez.","Marque abaixo as cartas que ficam com você.":"Cochez ci-dessous les cartes que vous gardez.","Passe o celular para ":"Passez le téléphone à ","Escolha":"Choisissez","para ficar. Toque na carta para ver a função.":"à garder. Touchez une carte pour voir son rôle.","Vai ficar":"Gardée","Ficar com esta":"Garder celle-ci","Ficar com essas":"Garder celles-ci","Escolha qual perder. ":"Choisissez laquelle perdre. ","Toque na carta para ver a função.":"Touchez une carte pour voir son rôle.","Perder esta":"Perdre celle-ci","Cartas de todo mundo":"Les cartes de tous","Você está assistindo":"Vous regardez","Você não está nesta partida. Na próxima você entra.":"Vous n'êtes pas dans cette partie. Vous jouerez la prochaine.","Antes de começar, cada um vê suas cartas.":"Avant de commencer, chacun regarde ses cartes.","· mostrar":"· montrer","Cartas de ":"Cartes de ","Vi · passar para ":"Vu · passer à ","Vi · começar o jogo":"Vu · commencer la partie","olha a tela agora.":"regarde l'écran maintenant.","Esconder e devolver":"Cacher et rendre"," bloqueia":" bloque"," quer ":" veut ","decidindo":"réfléchit","Efeitos sonoros":"Effets sonores","Música":"Musique","Pronto":"OK","Idioma":"Langue"}},THL={"en":{"classico":{"ed":"Court Edition","coin":["coin","coins"],"roles":{"duque":"Duke","assassino":"Assassin","capitao":"Captain","embaixador":"Ambassador","condessa":"Contessa"},"acts":{"renda":"Income","ajuda":"Foreign aid","imposto":"Tax","extorquir":"Steal","assassinar":"Assassinate","trocar":"Exchange","golpe":"Coup"}},"crente":{"ed":"Church Edition","coin":["talent","talents"],"roles":{"duque":"Treasurer","assassino":"Deacon","capitao":"Youth Leader","embaixador":"Missionary","condessa":"Intercessor"},"acts":{"renda":"Offering","ajuda":"Donation","imposto":"Collection","extorquir":"Pass the hat","assassinar":"Discipline","trocar":"Mission","golpe":"Assembly"}}},"es":{"classico":{"ed":"Corte","coin":["moneda","monedas"],"roles":{"duque":"Duque","assassino":"Asesino","capitao":"Capitán","embaixador":"Embajador","condessa":"Condesa"},"acts":{"renda":"Ingreso","ajuda":"Ayuda externa","imposto":"Impuesto","extorquir":"Extorsión","assassinar":"Asesinato","trocar":"Cambio","golpe":"Golpe"}},"crente":{"ed":"Creyente","coin":["talento","talentos"],"roles":{"duque":"Tesorero","assassino":"Diácono","capitao":"Líder de Jóvenes","embaixador":"Misionera","condessa":"Intercesora"},"acts":{"renda":"Ofrenda","ajuda":"Donación","imposto":"Colecta","extorquir":"Vaquita","assassinar":"Disciplina","trocar":"Misión","golpe":"Asamblea"}}},"fr":{"classico":{"ed":"Cour","coin":["pièce","pièces"],"roles":{"duque":"Duc","assassino":"Assassin","capitao":"Capitaine","embaixador":"Ambassadeur","condessa":"Comtesse"},"acts":{"renda":"Revenu","ajuda":"Aide étrangère","imposto":"Taxe","extorquir":"Extorsion","assassinar":"Assassinat","trocar":"Échange","golpe":"Coup"}},"crente":{"ed":"Église","coin":["talent","talents"],"roles":{"duque":"Trésorier","assassino":"Diacre","capitao":"Responsable des jeunes","embaixador":"Missionnaire","condessa":"Intercesseuse"},"acts":{"renda":"Offrande","ajuda":"Don","imposto":"Collecte","extorquir":"Cagnotte","assassinar":"Discipline","trocar":"Mission","golpe":"Assemblée"}}}},LOGS={"pt":{"start":"A partida começou. {n} joga primeiro.","win":"{n} venceu a partida!","lost":"{n} perdeu {r}.","out":"{n} está fora do jogo.","gain":"{n} recebeu {c}.","steal":"{n} pegou {c} de {m}.","chalFail":"{n} contestou, mas {m} tinha mesmo {r} e troca essa carta por outra do baralho.","chalOk":"{n} contestou e acertou: {m} não tinha {r}.","act":"{n}: {a}","on":" em {m}","claims":" (diz ter {r})","blockOk":"O bloqueio de {n} valeu. A ação não acontece.","block":"{n} bloqueia dizendo ter {r}.","exch":"{n} trocou cartas com o baralho.","nobody":"Ninguém"},"en":{"start":"The game has started. {n} plays first.","win":"{n} won the game!","lost":"{n} lost {r}.","out":"{n} is out of the game.","gain":"{n} received {c}.","steal":"{n} took {c} from {m}.","chalFail":"{n} challenged, but {m} really had {r} and swaps that card for another from the deck.","chalOk":"{n} challenged and was right: {m} didn't have {r}.","act":"{n}: {a}","on":" on {m}","claims":" (claims {r})","blockOk":"{n}'s block stands. The action does not happen.","block":"{n} blocks, claiming {r}.","exch":"{n} exchanged cards with the deck.","nobody":"Nobody"},"es":{"start":"La partida empezó. {n} juega primero.","win":"¡{n} ganó la partida!","lost":"{n} perdió {r}.","out":"{n} está fuera del juego.","gain":"{n} recibió {c}.","steal":"{n} le quitó {c} a {m}.","chalFail":"{n} dudó, pero {m} sí tenía {r} y cambia esa carta por otra del mazo.","chalOk":"{n} dudó y acertó: {m} no tenía {r}.","act":"{n}: {a}","on":" a {m}","claims":" (dice tener {r})","blockOk":"El bloqueo de {n} valió. La acción no ocurre.","block":"{n} bloquea diciendo tener {r}.","exch":"{n} cambió cartas con el mazo.","nobody":"Nadie"},"fr":{"start":"La partie a commencé. {n} joue en premier.","win":"{n} a gagné la partie !","lost":"{n} a perdu {r}.","out":"{n} est éliminé.","gain":"{n} a reçu {c}.","steal":"{n} a pris {c} à {m}.","chalFail":"{n} a contesté, mais {m} avait bien {r} et échange cette carte contre une autre de la pioche.","chalOk":"{n} a contesté et avait raison : {m} n'avait pas {r}.","act":"{n} : {a}","on":" sur {m}","claims":" (dit avoir {r})","blockOk":"Le blocage de {n} tient. L'action n'a pas lieu.","block":"{n} bloque en disant avoir {r}.","exch":"{n} a échangé des cartes avec la pioche.","nobody":"Personne"}};
+  let lang=null;try{lang=localStorage.getItem('ruse.lang')}catch(e){}
+  if(!LOGS[lang]){const n=((typeof navigator!=='undefined'&&navigator.language)||'pt').slice(0,2).toLowerCase();lang=LOGS[n]?n:'pt'}
+  if(THL[lang])for(const k in THL[lang])Object.assign(Engine.TH[k],THL[lang][k]);
+  const L=lang==='pt'?(x=>x):makeL(DICT[lang]);
+  if(lang!=='pt'&&typeof document!=='undefined'){document.documentElement.lang=lang;
+    const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const p=n.parentNode&&n.parentNode.nodeName;if(p==='SCRIPT'||p==='STYLE')continue;const v=n.nodeValue,r=L.tr?L.tr(v):v;if(r!==v)n.nodeValue=r}
+    for(const el of document.querySelectorAll('[placeholder],[aria-label]'))for(const a of ['placeholder','aria-label']){const v=el.getAttribute(a);if(v&&L(v)!==v)el.setAttribute(a,L(v))}}
+  return {lang,L,LOG:LOGS[lang]}})();
+const _L=I18N.L;
+</script>
+
 <script id="art">
 /* Personagens: uma imagem por papel e por tema, na pasta img/. */
 const Art={portrait:(role,theme)=>'<span class="pt"><img src="img/'+theme+'-'+role+'.webp" alt="'+Engine.TH[theme].roles[role]+'" draggable="false"></span>'};
@@ -632,14 +658,14 @@ const ic=n=>n==='phones'?'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"
 const {ACTS,TH}=Engine,pt=Art.portrait;
 /* Texto que muda por tema: o que cada personagem faz e o que cada ação custa. */
 const TX={
- classico:{sub:'Blefe, moedas e intriga na corte. Duas cartas na mão, e quem ficar por último vence.',lose:'carta',
-  info:{duque:'Cobra imposto: +3 moedas. Bloqueia ajuda externa.',assassino:'Paga 3 e tira uma carta de alguém.',capitao:'Pega 2 moedas de alguém. Bloqueia extorsão.',embaixador:'Troca cartas com o baralho. Bloqueia extorsão.',condessa:'Bloqueia o assassinato.'},
+ classico:{sub:_L('Blefe, moedas e intriga na corte. Duas cartas na mão, e quem ficar por último vence.'),lose:'carta',
+  info:{duque:_L('Cobra imposto: +3 moedas. Bloqueia ajuda externa.'),assassino:_L('Paga 3 e tira uma carta de alguém.'),capitao:_L('Pega 2 moedas de alguém. Bloqueia extorsão.'),embaixador:_L('Troca cartas com o baralho. Bloqueia extorsão.'),condessa:_L('Bloqueia o assassinato.')},
   act:{renda:['coin'],ajuda:['bag'],imposto:['crown'],extorquir:['anchor'],assassinar:['dagger'],trocar:['swap'],golpe:['burst']},
-  verb:{renda:'pegar renda',ajuda:'pedir ajuda externa',imposto:'cobrar imposto',extorquir:'extorquir',assassinar:'assassinar',trocar:'trocar cartas',golpe:'dar um golpe em'}},
- crente:{sub:'Blefe em família, no clima da igreja. Dois ministérios na mão, e quem ficar por último vence.',lose:'ministério',
-  info:{duque:'Faz a arrecadação: +3 talentos. Bloqueia doação.',assassino:'Paga 3 e aplica disciplina: tira um ministério de alguém.',capitao:'Passa a vaquinha: pega 2 talentos de alguém. Bloqueia vaquinha.',embaixador:'Sai em missão: troca cartas com o baralho. Bloqueia vaquinha.',condessa:'Intercede e bloqueia a disciplina.'},
+  verb:{renda:_L('pegar renda'),ajuda:_L('pedir ajuda externa'),imposto:_L('cobrar imposto'),extorquir:I18N.lang==='pt'?'extorquir':_L(_L('v:extorquir')),assassinar:I18N.lang==='pt'?'assassinar':_L(_L('v:assassinar')),trocar:_L('trocar cartas'),golpe:_L('dar um golpe em')}},
+ crente:{sub:_L('Blefe em família, no clima da igreja. Dois ministérios na mão, e quem ficar por último vence.'),lose:'ministério',
+  info:{duque:_L('Faz a arrecadação: +3 talentos. Bloqueia doação.'),assassino:_L('Paga 3 e aplica disciplina: tira um ministério de alguém.'),capitao:_L('Passa a vaquinha: pega 2 talentos de alguém. Bloqueia vaquinha.'),embaixador:_L('Sai em missão: troca cartas com o baralho. Bloqueia vaquinha.'),condessa:_L('Intercede e bloqueia a disciplina.')},
   act:{renda:['coin'],ajuda:['gift'],imposto:['receipt'],extorquir:['guitar'],assassinar:['key'],trocar:['globe'],golpe:['ballot']},
-  verb:{renda:'receber oferta',ajuda:'pedir doação',imposto:'fazer arrecadação',extorquir:'passar a vaquinha em',assassinar:'aplicar disciplina em',trocar:'sair em missão',golpe:'convocar assembleia contra'}}
+  verb:{renda:_L('receber oferta'),ajuda:_L('pedir doação'),imposto:_L('fazer arrecadação'),extorquir:_L('passar a vaquinha em'),assassinar:_L('aplicar disciplina em'),trocar:_L('sair em missão'),golpe:_L('convocar assembleia contra')}}
 };
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -686,19 +712,26 @@ const Snd=(()=>{
     v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(g,t+d*.3);v.gain.exponentialRampToValueAtTime(.0001,t+d);
     s.connect(f);f.connect(v);v.connect(bus());s.start(t)};
   const snap=(t,g)=>{paper(t,.018,g,500);tone(210,t,.05,'sine',g*.9,110)};
+  /* cada som tem algumas variações sorteadas, para não soar sempre igual */
+  const R=(a,b)=>a+Math.random()*(b-a),pk=a=>a[Math.floor(Math.random()*a.length)];
   const lib={
-    tap:t=>{tone(460,t,.07,'sine',.16,190)},
-    card:t=>{whoosh(t,.1,900,4200,.3);snap(t+.085,.22)},
-    swish:t=>{whoosh(t,.28,350,2400,.16,.8)},
-    coin:t=>{ping(2100,t,.06);ping(2640,t+.09,.07)},
-    declare:t=>{mar(392,t);mar(523,t+.13)},
-    chal:t=>{drum(t,150);drum(t+.14,150);drum(t+.26,170);drum(t+.36,190);mar(622,t+.5,.24)},
-    good:t=>[523,659,784,1047].forEach((f,i)=>mar(f,t+i*.1)),
-    bad:t=>{tone(311,t,.26,'triangle',.14,277);tone(262,t+.26,.5,'triangle',.14,196)},
-    block:t=>{drum(t,130,.4);paper(t,.05,.12,600)},
-    crack:t=>{paper(t+.42,.05,.34,300);drum(t+.42,115,.4);paper(t+.47,.16,.16,1500)},
-    turn:t=>{ping(880,t,.08);ping(1175,t+.16,.08)},
-    win:t=>{[523,659,784,1047,784,1047,1319,1568].forEach((f,i)=>mar(f,t+i*.12,.24));ping(3136,t+1,.05)}
+    tap:t=>{const f=pk([400,440,480,520,560]);tone(f,t,.07,'sine',.16,f*.42)},
+    card:t=>{const v=pk([0,1,2]);
+      if(v===0){whoosh(t,.1,900,4200,.3);snap(t+.085,.22)}
+      else if(v===1){whoosh(t,.13,1400,3200,.26,1.8);snap(t+.11,.18)}
+      else{whoosh(t,.08,700,5000,.28);paper(t+.065,.03,.18,900);snap(t+.075,.16)}},
+    swish:t=>{const a=R(300,430);whoosh(t,R(.22,.32),a,a*R(5.5,7.5),.16,.8)},
+    coin:t=>{const b=pk([1900,2100,2350]),n=pk([1,2,2,3]);for(let i=0;i<n;i++)ping(b*pk([1,1.26,1.5]),t+i*R(.07,.1),.06)},
+    declare:t=>{pk([[392,523],[440,587],[349,523],[392,494,587],[523,392]]).forEach((f,i)=>mar(f,t+i*.12))},
+    chal:t=>{const n=pk([3,4,5]),f=R(140,165);let x=t;for(let i=0;i<n;i++){drum(x,f+i*10);x+=.14-.02*i}mar(pk([587,622,659]),x+.08,.24)},
+    good:t=>pk([[523,659,784,1047],[587,740,880,1175],[523,784,1047,1319],[659,784,988,1319]]).forEach((f,i)=>mar(f,t+i*.1)),
+    bad:t=>{if(pk([0,1])){tone(311,t,.26,'triangle',.14,277);tone(262,t+.26,.5,'triangle',.14,196)}else{tone(294,t,.2,'triangle',.14,262);tone(247,t+.2,.2,'triangle',.13,220);tone(196,t+.4,.5,'triangle',.14,147)}},
+    block:t=>{drum(t,R(115,150),.4);paper(t,.05,.12,R(500,800))},
+    crack:t=>{const d=R(.4,.44);paper(t+d,.05,.34,R(260,360));drum(t+d,R(105,125),.4);paper(t+d+.05,R(.13,.19),.16,R(1300,1800))},
+    turn:t=>{const p=pk([[880,1175],[784,1047],[988,1319],[880,1319]]);ping(p[0],t,.08);ping(p[1],t+.16,.08)},
+    win:t=>{[523,659,784,1047,784,1047,1319,1568].forEach((f,i)=>mar(f,t+i*.12,.24));ping(3136,t+1,.05)},
+    /* baralho sendo embaralhado: uma rajada de estalinhos de papel que acelera e desacelera, e a batida para acertar o monte */
+    shuffle:t=>{let x=t;const n=28;for(let i=0;i<n;i++){const k=i/n;x+=.011+.018*Math.abs(k-.5);paper(x,.012,.09+.1*Math.random(),R(1500,3600))}whoosh(x+.02,.16,1300,500,.13,.9);snap(x+.2,.2)}
   };
   return {play(n){if(vol<=0||!ok)return;try{ac();lib[n](ctx.currentTime)}catch(e){}},ac,
     get vol(){return vol},set vol(v){vol=v;ls.set('ruse.vfx',String(v));if(master)master.gain.value=v}};
@@ -727,7 +760,7 @@ function render(){
   document.documentElement.dataset.dir=!moved?'':was[0]!==tab?'tab':(ORDER[scr]<ORDER[was[1]]?'back':'fwd');
   lastScreen=key;
   if(moved)Snd.play('swish');
-  if(moved&&document.startViewTransition&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)){try{const vt=document.startViewTransition(()=>paint(false));for(const p of [vt.ready,vt.finished,vt.updateCallbackDone])if(p&&p.catch)p.catch(()=>{})}catch(e){paint(moved)}return}
+  if(moved&&document.startViewTransition&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)){try{const vt=document.startViewTransition(()=>paint(false));for(const p of [vt.ready,vt.finished])if(p&&p.catch)p.catch(()=>{});if(vt.updateCallbackDone)vt.updateCallbackDone.catch(e=>{console.error(e)})}catch(e){paint(moved)}return}
   paint(moved);
 }
 function paint(enter){
@@ -749,47 +782,47 @@ function paint(enter){
 function renderHome(){
   const k='home'+theme+(net||'');if(stageKey===k)return;stageKey=k;
   $('fan').innerHTML=Engine.ROLES.map(r=>pt(r,theme)).join('');
-  $('logo').innerHTML=[...T().title].map(c=>'<span>'+esc(c)+'</span>').join('');$('logo').setAttribute('aria-label',T().title);$('edition').textContent='Edição '+T().ed;
+  $('logo').innerHTML=[...T().title].map(c=>'<span>'+esc(c)+'</span>').join('');$('logo').setAttribute('aria-label',T().title);$('edition').textContent=_L('Edição ')+T().ed;
   for(const b of $('themes').children)b.setAttribute('aria-pressed',b.dataset.theme===theme);
 }
 function renderRules(){
   const th=curTheme(),x=X(),t=T(),c=t.coin;
   if($('regras').dataset.k===th)return;$('regras').dataset.k=th;
-  $('regras').innerHTML='<h1>Regras</h1><p class="mu">'+esc(x.sub)+'</p>'+
-   '<div class="box"><b class="disp">Como funciona</b><ul>'+
-   '<li>Cada um começa com 2 cartas fechadas e 2 '+c[1]+'. O baralho tem 3 cartas de cada personagem.</li>'+
-   '<li>Na sua vez você faz uma ação. Você pode dizer que é qualquer personagem, tendo ou não a carta.</li>'+
-   '<li><b>Contestar:</b> qualquer um pode duvidar. Se a pessoa não tiver a carta, ela perde uma. Se tiver, quem duvidou perde uma, e a carta mostrada volta ao baralho e é trocada.</li>'+
-   '<li><b>Bloquear:</b> alguns personagens barram ações. Bloqueio também pode ser blefe, e também pode ser contestado.</li>'+
-   '<li>Carta perdida fica aberta na mesa. Quem perde as duas sai. O último na mesa vence.</li>'+
-   '<li>Com 2 jogadores, quem começa tem 1 '+c[0]+' em vez de 2.</li></ul></div>'+
-   '<div class="box"><b class="disp">Ações</b><ul>'+
-   [['renda','+1 '+c[0]+'. Ninguém impede.'],
-    ['ajuda','+2 '+c[1]+'. '+RN('duque')+' bloqueia.'],
-    ['imposto','Só '+RN('duque')+': +3 '+c[1]+'.'],
-    ['extorquir','Só '+RN('capitao')+': pega 2 '+c[1]+' de alguém. '+RN('capitao')+' ou '+RN('embaixador')+' bloqueiam.'],
-    ['assassinar','Só '+RN('assassino')+': paga 3 e o alvo perde uma carta. '+RN('condessa')+' bloqueia, e aí o pagamento não volta. Se for contestado e era blefe, o pagamento volta.'],
-    ['trocar','Só '+RN('embaixador')+': compra 2 cartas do baralho, junta com as suas, fica com as que quiser (pode trocar as duas) e devolve 2.'],
-    ['golpe','Paga 7 e o alvo perde uma carta. Não dá para contestar nem bloquear. Com 10 '+c[1]+' ou mais, é obrigatório.']
+  $('regras').innerHTML=_L('<h1>Regras</h1><p class="mu">')+esc(x.sub)+'</p>'+
+   _L('<div class="box"><b class="disp">Como funciona</b><ul>')+
+   _L('<li>Cada um começa com 2 cartas fechadas e 2 ')+c[1]+_L('. O baralho tem 3 cartas de cada personagem.</li>')+
+   _L('<li>Na sua vez você faz uma ação. Você pode dizer que é qualquer personagem, tendo ou não a carta.</li>')+
+   _L('<li><b>Contestar:</b> qualquer um pode duvidar. Se a pessoa não tiver a carta, ela perde uma. Se tiver, quem duvidou perde uma, e a carta mostrada volta ao baralho e é trocada.</li>')+
+   _L('<li><b>Bloquear:</b> alguns personagens barram ações. Bloqueio também pode ser blefe, e também pode ser contestado.</li>')+
+   _L('<li>Carta perdida fica aberta na mesa. Quem perde as duas sai. O último na mesa vence.</li>')+
+   _L('<li>Com 2 jogadores, quem começa tem 1 ')+c[0]+_L(' em vez de 2.</li></ul></div>')+
+   _L('<div class="box"><b class="disp">Ações</b><ul>')+
+   [['renda','+1 '+c[0]+_L('. Ninguém impede.')],
+    ['ajuda','+2 '+c[1]+'. '+RN('duque')+_L(' bloqueia.')],
+    ['imposto',_L('Só ')+RN('duque')+': +3 '+c[1]+'.'],
+    ['extorquir',_L('Só ')+RN('capitao')+_L(': pega 2 ')+c[1]+_L(' de alguém. ')+RN('capitao')+_L(' ou ')+RN('embaixador')+_L(' bloqueiam.')],
+    ['assassinar',_L('Só ')+RN('assassino')+_L(': paga 3 e o alvo perde uma carta. ')+RN('condessa')+_L(' bloqueia, e aí o pagamento não volta. Se for contestado e era blefe, o pagamento volta.')],
+    ['trocar',_L('Só ')+RN('embaixador')+_L(': compra 2 cartas do baralho, junta com as suas, fica com as que quiser (pode trocar as duas) e devolve 2.')],
+    ['golpe',_L('Paga 7 e o alvo perde uma carta. Não dá para contestar nem bloquear. Com 10 ')+c[1]+_L(' ou mais, é obrigatório.')]
    ].map(a=>'<li>'+ic(x.act[a[0]][0])+' <b>'+t.acts[a[0]]+'</b>: '+a[1]+'</li>').join('')+'</ul></div>'+
-   '<div class="box"><b class="disp">Personagens</b>'+Engine.ROLES.map(r=>'<div class="ch">'+pt(r,th)+'<div><b>'+RN(r)+'</b><div class="mu">'+esc(x.info[r])+'</div></div></div>').join('')+'</div>'+
-   '<div class="box"><b class="disp">Jeitos de jogar</b><ul>'+
-   '<li><b>Um celular:</b> o aparelho passa de mão em mão. Para ver suas cartas, toque no '+ic('eye')+' ao lado do seu nome.</li>'+
-   '<li><b>Vários celulares, mesmo Wi‑Fi:</b> um computador roda o servidor do jogo e todos abrem o endereço que ele mostra. Não precisa de conta.</li>'+
-   '<li><b>Vários celulares, pelo site:</b> um cria a mesa e passa o código de 4 letras ou o link. Não precisa de conta nem do mesmo Wi‑Fi, mas o aparelho de quem criou tem que ficar com o jogo aberto.</li>'+
-   '<li><b>Vários celulares, pelo link do Claude:</b> cada pessoa precisa estar logada no Claude e ser convidada como Editor no botão de compartilhar.</li></ul></div>';
+   _L('<div class="box"><b class="disp">Personagens</b>')+Engine.ROLES.map(r=>'<div class="ch">'+pt(r,th)+'<div><b>'+RN(r)+'</b><div class="mu">'+esc(x.info[r])+'</div></div></div>').join('')+'</div>'+
+   _L('<div class="box"><b class="disp">Jeitos de jogar</b><ul>')+
+   _L('<li><b>Um celular:</b> o aparelho passa de mão em mão. Para ver suas cartas, toque no ')+ic('eye')+_L(' ao lado do seu nome.</li>')+
+   _L('<li><b>Vários celulares, mesmo Wi‑Fi:</b> um computador roda o servidor do jogo e todos abrem o endereço que ele mostra. Não precisa de conta.</li>')+
+   _L('<li><b>Vários celulares, pelo site:</b> um cria a mesa e passa o código de 4 letras ou o link. Não precisa de conta nem do mesmo Wi‑Fi, mas o aparelho de quem criou tem que ficar com o jogo aberto.</li>')+
+   _L('<li><b>Vários celulares, pelo link do Claude:</b> cada pessoa precisa estar logada no Claude e ser convidada como Editor no botão de compartilhar.</li></ul></div>');
 }
 
 /* ---------- um celular só ---------- */
 function renderSetup(){
   const box=$('names');
-  if(!box.children.length)for(let i=0;i<6;i++){const el=document.createElement('input');el.maxLength=14;el.placeholder='Jogador '+(i+1);el.autocomplete='off';el.id='n'+i;el.value=localNames[i]||'';box.appendChild(el)}
+  if(!box.children.length)for(let i=0;i<6;i++){const el=document.createElement('input');el.maxLength=14;el.placeholder=_L('Jogador ')+(i+1);el.autocomplete='off';el.id='n'+i;el.value=localNames[i]||'';box.appendChild(el)}
 }
 function startLocal(){
   const names=[];for(let i=0;i<6;i++){localNames[i]=clean($('n'+i).value);if(localNames[i])names.push(localNames[i])}
   ls.set('golpe.names',JSON.stringify(localNames));
-  if(names.length<2){$('setupnote').textContent='Coloque pelo menos 2 nomes.';return}
-  if(new Set(names.map(n=>n.toLowerCase())).size<names.length){$('setupnote').textContent='Tem nome repetido. Mude um deles.';return}
+  if(names.length<2){$('setupnote').textContent=_L('Coloque pelo menos 2 nomes.');return}
+  if(new Set(names.map(n=>n.toLowerCase())).size<names.length){$('setupnote').textContent=_L('Tem nome repetido. Mude um deles.');return}
   $('setupnote').textContent='';
   setState(Engine.create(names.map((n,i)=>({id:'p'+i,name:n})),theme));tour={gid:S.gid,i:0,open:false};persist();render();
 }
@@ -872,20 +905,20 @@ function leaveRoom(){
 function p2pState(st){
   if(!room)return;
   if(st==='ok'){room.tries=0;if(/^(A conexão|Conect|Ainda|Problema|Reabrindo)/.test($('lobbynote').textContent))note('');return render()}
-  if(st==='lost')return note('A conexão com a mesa caiu. Tentando de novo…');
-  if(st==='error')return note('Problema na conexão. Confira a internet.');
-  if(st==='nohost'){const c=room.code;leaveRoom();note('Não achei a mesa '+c+'. Confira o código, e veja se quem criou está com o jogo aberto.');return render()}
+  if(st==='lost')return note(_L('A conexão com a mesa caiu. Tentando de novo…'));
+  if(st==='error')return note(_L('Problema na conexão. Confira a internet.'));
+  if(st==='nohost'){const c=room.code;leaveRoom();note(_L('Não achei a mesa ')+c+_L('. Confira o código, e veja se quem criou está com o jogo aberto.'));return render()}
   if(st==='taken'){
     const r=room,fresh=r.fresh,n=(r.tries||0)+1;
     if(db&&db.close)db.close();db=null;subbed=false;
     if(fresh){room={code:newCode(),host:true,fresh:true};saveRoom();return connect()}
-    if(n>6){leaveRoom();note('Essa mesa está aberta em outro aparelho.');return render()}
-    room.tries=n;note('Reabrindo a mesa…');setTimeout(()=>{if(room===r&&!subbed)connect()},2500);
+    if(n>6){leaveRoom();note(_L('Essa mesa está aberta em outro aparelho.'));return render()}
+    room.tries=n;note(_L('Reabrindo a mesa…'));setTimeout(()=>{if(room===r&&!subbed)connect()},2500);
   }
 }
 function note(t){$('lobbynote').textContent=t||'';$('gamenote').textContent=t||''}
-const denied='Você está aqui só como leitor. Peça para quem criou a página te convidar como Editor.';
-function fail(e){note(e&&e.code==='invalid_argument'?denied:'Não consegui salvar agora. Tente de novo.')}
+const denied=_L('Você está aqui só como leitor. Peça para quem criou a página te convidar como Editor.');
+function fail(e){note(e&&e.code==='invalid_argument'?denied:_L('Não consegui salvar agora. Tente de novo.'))}
 const myId=()=>{let id=ls.get('golpe.id');if(!id){id='j'+Math.random().toString(36).slice(2,12);ls.set('golpe.id',id)}return id};
 let netReady=Promise.resolve();
 async function connect(){
@@ -894,11 +927,11 @@ async function connect(){
   if(net==='p2p'&&!room)try{const r=JSON.parse(ls.get('ruse.sala')||'null');if(r&&/^[A-Z]{4}$/.test(r.code))room={code:r.code,host:!!r.host}}catch(x){}
   render();
   if(net==='p2p'&&!room)return;
-  note('Conectando à mesa…');
-  const slow=setTimeout(()=>note('Ainda não consegui conectar. Confira a internet ou o Wi‑Fi.'),10000);
+  note(_L('Conectando à mesa…'));
+  const slow=setTimeout(()=>note(_L('Ainda não consegui conectar. Confira a internet ou o Wi‑Fi.')),10000);
   let id=null;
   if(net==='p2p'){
-    try{await loadPeer()}catch(e){clearTimeout(slow);note('Não consegui carregar a conexão. Confira a internet.');return}
+    try{await loadPeer()}catch(e){clearTimeout(slow);note(_L('Não consegui carregar a conexão. Confira a internet.'));return}
     if(!room||subbed){clearTimeout(slow);return}
     db=p2pDB(room.code,room.host,p2pState);
   }
@@ -906,14 +939,14 @@ async function connect(){
   else{
     const use=n=>window.claude&&window.claude.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
     const [d,user]=await Promise.all([use('db'),use('user')]);
-    if(!d){clearTimeout(slow);note('Sem conexão com a mesa. Neste link, cada pessoa precisa estar logada no Claude e ter sido convidada como Editor.');return}
+    if(!d){clearTimeout(slow);note(_L('Sem conexão com a mesa. Neste link, cada pessoa precisa estar logada no Claude e ter sido convidada como Editor.'));return}
     db=d;try{id=user?await user.id():null}catch(e){}
     try{if(user&&(await user.can('data.write'))===false)note(denied)}catch(e){}
   }
   uid=String(id||myId()).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,80);
   subbed=true;gameRef=db.doc('golpe/mesa');
   const ready=snap=>{if(!snap.metadata||!snap.metadata.fromCache){clearTimeout(slow);if(/^(Conect|Ainda)/.test($('lobbynote').textContent))note('')}};
-  const dead=()=>{clearTimeout(slow);note('A conexão com a mesa caiu. Feche e abra a página de novo.')};
+  const dead=()=>{clearTimeout(slow);note(_L('A conexão com a mesa caiu. Feche e abra a página de novo.'))};
   gameRef.onSnapshot(snap=>{
     ready(snap);
     const g=snap.exists?snap.data():null;
@@ -923,7 +956,7 @@ async function connect(){
     render();fold();
   },dead);
   db.collection('golpe-jogadores').onSnapshot(q=>{
-    lobby=q.docs.map(d=>({id:d.id,name:clean((d.data()||{}).name)||'Sem nome',t:Number((d.data()||{}).t)||0})).sort((a,b)=>a.t-b.t);
+    lobby=q.docs.map(d=>({id:d.id,name:clean((d.data()||{}).name)||_L('Sem nome'),t:Number((d.data()||{}).t)||0})).sort((a,b)=>a.t-b.t);
     joined=lobby.some(p=>p.id===uid);render();
   },dead);
   db.collection('golpe-reacoes').onSnapshot(q=>{reacts={};q.docs.forEach(d=>{reacts[d.id]=d.data()||{}});fold()},dead);
@@ -932,27 +965,27 @@ function renderLobby(){
   const p2p=net==='p2p';
   $('lobbybody').hidden=p2p&&!room;
   setHTML($('share'),p2p?(room
-      ?'<p class="mu">Código da mesa</p><p class="addr code">'+esc(room.code)+'</p><div class="row"><button class="wide" id="copylink">Copiar link</button><button id="leaveroom">Sair</button></div>'
-      :'<div class="stack"><button class="pri" id="mkroom">Criar mesa</button><div class="row"><input id="code" maxlength="4" placeholder="Código" autocapitalize="characters" autocomplete="off"><button id="joinroom">Entrar</button></div></div>')
-    :net==='lan'?'<p class="mu">No mesmo Wi‑Fi, abram:</p><p class="addr">'+esc(location.host)+'</p>'
-    :'<p class="mu">Aqui cada um precisa de conta Claude e convite como <b>Editor</b>. Os detalhes estão em Regras.</p>');
+      ?_L('<p class="mu">Código da mesa</p><p class="addr code">')+esc(room.code)+_L('</p><div class="row"><button class="wide" id="copylink">Copiar link</button><button id="leaveroom">Sair</button></div>')
+      :_L('<div class="stack"><button class="pri" id="mkroom">Criar mesa</button><div class="row"><input id="code" maxlength="4" placeholder="Código" autocapitalize="characters" autocomplete="off"><button id="joinroom">Entrar</button></div></div>'))
+    :net==='lan'?_L('<p class="mu">No mesmo Wi‑Fi, abram:</p><p class="addr">')+esc(location.host)+'</p>'
+    :_L('<p class="mu">Aqui cada um precisa de conta Claude e convite como <b>Editor</b>. Os detalhes estão em Regras.</p>'));
   $('count').textContent=lobby.length?'('+lobby.length+')':'';
-  setHTML($('lobbylist'),lobby.length?lobby.map((p,i)=>'<li><span class="av" style="background:'+HUES[i%6]+'">'+esc(p.name[0].toUpperCase())+'</span><span class="nm">'+esc(p.name)+(p.id===uid?' <span class="tag">você</span>':'')+'</span><button class="x" data-kick="'+esc(p.id)+'" aria-label="Tirar '+esc(p.name)+' da mesa">×</button></li>').join(''):'<li class="mu">Ninguém entrou ainda.</li>');
-  $('join').textContent=joined?'Mudar nome':'Entrar';
+  setHTML($('lobbylist'),lobby.length?lobby.map((p,i)=>'<li><span class="av" style="background:'+HUES[i%6]+'">'+esc(p.name[0].toUpperCase())+'</span><span class="nm">'+esc(p.name)+(p.id===uid?_L(' <span class="tag">você</span>'):'')+'</span><button class="x" data-kick="'+esc(p.id)+'" aria-label="Tirar '+esc(p.name)+' da mesa">×</button></li>').join(''):_L('<li class="mu">Ninguém entrou ainda.</li>'));
+  $('join').textContent=joined?_L('Mudar nome'):_L('Entrar');
   const n=lobby.length;$('start').disabled=!(db&&joined&&n>=2&&n<=6);
-  $('starthint').textContent=(n>6?'Tem gente demais: o máximo é 6. Tire alguém no ×.':!joined?'Entre na mesa para poder começar.':n<2?'Precisa de 2 a 6 jogadores.':'Quando todo mundo estiver na lista, é só começar.')+' Edição '+T().ed+'.';
+  $('starthint').textContent=(n>6?_L('Tem gente demais: o máximo é 6. Tire alguém no ×.'):!joined?_L('Entre na mesa para poder começar.'):n<2?_L('Precisa de 2 a 6 jogadores.'):_L('Quando todo mundo estiver na lista, é só começar.'))+_L(' Edição ')+T().ed+'.';
 }
 function join(){
   const name=clean($('myname').value);
-  if(!name){note('Escreva seu nome.');return}
-  if(!db){note('Ainda conectando. Espere um instante.');return}
+  if(!name){note(_L('Escreva seu nome.'));return}
+  if(!db){note(_L('Ainda conectando. Espere um instante.'));return}
   ls.set('golpe.name',name);note('');
   const mine=lobby.find(p=>p.id===uid);
   db.doc('golpe-jogadores/'+uid).set({name,t:mine?mine.t:Date.now()}).catch(fail);
 }
 function save(N){
   setState(N);render();inflight++;
-  chain=chain.then(()=>gameRef.set(N)).then(()=>{inflight--;if($('gamenote').textContent.startsWith('Não'))note('')},e=>{
+  chain=chain.then(()=>gameRef.set(N)).then(()=>{inflight--;if($('gamenote').textContent===_L(_L('Não consegui salvar agora. Tente de novo.')))note('')},e=>{
     inflight--;fail(e);
     // a gravação não chegou: volta para o que a mesa realmente tem
     if(S===N){const g=lastG;S=g&&g.phase==='play'?g:null;render();fold()}
@@ -999,19 +1032,19 @@ function intro(N){
   o.classList.remove('out');
   /* 1º ato: o baralho inteiro gira em espiral, abre em leque e fecha. 2º ato: nomes e cartas distribuídas. */
   const rs=Object.keys(th.roles),DK=2600;
-  $('introin').innerHTML='<div class="dk3"><div class="spin">'+Array.from({length:15},(_,i)=>'<div class="dc" style="--i:'+i+'"><img src="img/'+N.theme+'-'+rs[i%rs.length]+'.webp" alt="" draggable="false"></div>').join('')+'</div></div><div class="ed dkl">Embaralhando</div>';
+  $('introin').innerHTML='<div class="dk3"><div class="spin">'+Array.from({length:15},(_,i)=>'<div class="dc" style="--i:'+i+'"><img src="img/'+N.theme+'-'+rs[i%rs.length]+'.webp" alt="" draggable="false"></div>').join('')+_L('</div></div><div class="ed dkl">Embaralhando</div>');
   o.hidden=false;Snd.play('swish');
   const live=()=>!o.hidden&&!o.classList.contains('out')&&$('introin').querySelector('.dk3');
-  for(let k=0;k<9;k++)setTimeout(()=>{if(live())Snd.play('card')},420+k*130);
+  for(const d of [260,1180])setTimeout(()=>{if(live())Snd.play('shuffle')},d);
   setTimeout(()=>{if(live())Snd.play('block')},DK-260);
   clearTimeout(introT);introT=setTimeout(()=>intro2(N),DK);
 }
 function intro2(N){
   const o=$('intro'),th=TH[N.theme]||TH.classico,n=N.players.length,base=.85,gid=N.gid;
   if(o.hidden||o.classList.contains('out'))return;
-  $('introin').innerHTML='<div class="logo">'+[...th.title].map(c=>'<span>'+esc(c)+'</span>').join('')+'</div><div class="ed">Edição '+th.ed+'</div><div class="ipl">'+
+  $('introin').innerHTML='<div class="logo">'+[...th.title].map(c=>'<span>'+esc(c)+'</span>').join('')+_L('</div><div class="ed">Edição ')+th.ed+'</div><div class="ipl">'+
     N.players.map((p,i)=>'<div class="ip" style="--d:'+(base+i*.16).toFixed(2)+'s"><span class="av" style="background:'+HUES[i%6]+'">'+esc(p.name[0].toUpperCase())+'</span><span class="nm">'+esc(p.name)+'</span><span class="slot"></span><span class="slot"></span></div>').join('')+
-    '</div><div class="ifirst" style="--d:'+(base+n*.16+.5).toFixed(2)+'s">'+esc(N.players[N.turn].name)+' começa!</div>';
+    '</div><div class="ifirst" style="--d:'+(base+n*.16+.5).toFixed(2)+'s">'+esc(N.players[N.turn].name)+_L(' começa!</div>');
   o.hidden=false;Snd.play('swish');
   N.players.forEach((p,i)=>setTimeout(()=>{if(!o.hidden&&!o.classList.contains('out')&&S&&S.gid===gid)Snd.play('card')},(base+i*.16+.25)*1000));
   clearTimeout(introT);introT=setTimeout(endIntro,(base+n*.16+1.9)*1000);
@@ -1027,17 +1060,17 @@ function moment(e){
   if(e.k==='act')return Snd.play('declare');
   if(e.k==='gain'||e.k==='steal')return Snd.play('coin');
   let m=null;
-  if(e.k==='block')m={h:pt(e.role,curTheme()),t:n(e.by)+' bloqueia como '+RN(e.role),s:'block',d:1500};
-  if(e.k==='blocked')m={h:'<div class="em">'+ic('shield')+'</div>',t:'Bloqueio valeu',s:'block',d:1300};
-  if(e.k==='chal')m=e.had?{h:pt(e.role,curTheme()),t:n(e.on)+' tinha mesmo '+RN(e.role)+'!',sub:n(e.by)+' duvidou e se deu mal.',s:'chal',d:2400}
-    :{h:'<div class="em">'+ic('mask')+'</div>',t:'Era blefe!',sub:n(e.on)+' não tinha '+RN(e.role)+'. '+n(e.by)+' acertou.',s:'chal',d:2400};
+  if(e.k==='block')m={h:pt(e.role,curTheme()),t:n(e.by)+_L(' bloqueia como ')+RN(e.role),s:'block',d:1500};
+  if(e.k==='blocked')m={h:'<div class="em">'+ic('shield')+'</div>',t:_L('Bloqueio valeu'),s:'block',d:1300};
+  if(e.k==='chal')m=e.had?{h:pt(e.role,curTheme()),t:n(e.on)+_L(' tinha mesmo ')+RN(e.role)+'!',sub:n(e.by)+_L(' duvidou e se deu mal.'),s:'chal',d:2400}
+    :{h:'<div class="em">'+ic('mask')+'</div>',t:_L('Era blefe!'),sub:n(e.on)+_L(' não tinha ')+RN(e.role)+'. '+n(e.by)+_L(' acertou.'),s:'chal',d:2400};
   const brk=(inner,cls)=>'<div class="brk'+(cls?' '+cls:'')+'"><span class="h l">'+inner+'</span><span class="h r">'+inner+'</span></div>';
   if(e.k==='lost'){
-    queue.push({h:brk(pt(e.role,curTheme())),t:n(e.pid)+' perdeu '+RN(e.role),s:'crack',d:2100});
-    if(e.out)queue.push({h:brk('<span class="plq">'+av(e.pid)+'<b>'+n(e.pid)+'</b></span>','wide'),t:'Fora do jogo!',s:'bad',d:2300});
+    queue.push({h:brk(pt(e.role,curTheme())),t:n(e.pid)+_L(' perdeu ')+RN(e.role),s:'crack',d:2100});
+    if(e.out)queue.push({h:brk('<span class="plq">'+av(e.pid)+'<b>'+n(e.pid)+'</b></span>','wide'),t:_L('Fora do jogo!'),s:'bad',d:2300});
     if(!showing)nextMoment();return;
   }
-  if(e.k==='win')m={h:'<div class="em">'+ic('trophy')+'</div>',t:n(e.pid)+' venceu!',s:'win',d:3200,conf:1};
+  if(e.k==='win')m={h:'<div class="em">'+ic('trophy')+'</div>',t:n(e.pid)+_L(' venceu!'),s:'win',d:3200,conf:1};
   if(!m)return;
   queue.push(m);if(!showing)nextMoment();
 }
@@ -1068,13 +1101,13 @@ function cardHTML(r,cls,pick){
 function renderGame(){
   if(ui.v!==S.v||ui.gid!==S.gid)ui={pick:null,sel:[],priv:null,v:S.v,gid:S.gid,endArm:false,deal:ui.deal};
   const online=mode==='online',pend=(S.st==='ract'||S.st==='rblock')?Engine.responders(S).filter(id=>!S.passed.includes(id)):[];
-  $('endgame').textContent=ui.endArm?'Toque de novo para encerrar':'Encerrar partida';
+  $('endgame').textContent=ui.endArm?_L('Toque de novo para encerrar'):_L('Encerrar partida');
   const deltas=[];
   setHTML($('players'),S.players.map((p,i)=>{
     const out=!Engine.alive(p),turn=S.st!=='over'&&i===S.turn;
-    const tag=out?'fora':pend.includes(p.id)?'decidindo':S.passed.includes(p.id)?'passou':'';
+    const tag=out?'fora':pend.includes(p.id)?_L('decidindo'):S.passed.includes(p.id)?'passou':'';
     const d=(prevCoins[p.id]!=null)?p.coins-prevCoins[p.id]:0;if(d)deltas.push([i,d]);
-    return '<div class="pl'+(turn?' turn':'')+(out?' out':'')+'">'+av(p.id)+'<span class="nm">'+esc(p.name)+(online&&p.id===uid?' <span class="tag">você</span>':'')+(tag?' <span class="tag'+(tag==='decidindo'?' wait':'')+'">· '+tag+'</span>':'')+'</span>'+
+    return '<div class="pl'+(turn?' turn':'')+(out?' out':'')+'">'+av(p.id)+'<span class="nm">'+esc(p.name)+(online&&p.id===uid?_L(' <span class="tag">você</span>'):'')+(tag?' <span class="tag'+(tag==='decidindo'?' wait':'')+'">· '+tag+'</span>':'')+'</span>'+
       p.cards.map(c=>c.dead?'<span class="slot dead" title="'+RN(c.r)+'">'+pt(c.r,curTheme())+'</span>':'<span class="slot" aria-label="carta fechada"></span>').join('')+
       '<span class="coins" aria-label="'+p.coins+' '+T().coin[1]+'">'+ic('coin')+' <b>'+p.coins+'</b></span>'+
       (!online&&!out&&S.st!=='over'?'<button class="x" data-priv="'+p.id+'" aria-label="Ver cartas de '+esc(p.name)+'">'+ic('eye')+'</button>':'')+'</div>';
@@ -1091,11 +1124,11 @@ function renderGame(){
   stageKey=key;
   setHTML($('stage'),stageHTML(pend));if(fresh)kick($('stage'),'in');
   renderHand();renderPriv();
-  setHTML($('log'),S.log.slice().reverse().map(t=>'<li>'+esc(t)+'</li>').join(''));
+  setHTML($('log'),S.log.slice().reverse().map(e=>'<li>'+esc(logText(e))+'</li>').join(''));
 }
 function reactButtons(pid){
-  let h='<button data-react="pass" data-pid="'+pid+'">Passar</button>';
-  if(S.st==='rblock'||S.canCh)h+='<button data-react="challenge" data-pid="'+pid+'">'+ic('mask')+' Contestar</button>';
+  let h='<button data-react="pass" data-pid="'+pid+_L('">Passar</button>');
+  if(S.st==='rblock'||S.canCh)h+='<button data-react="challenge" data-pid="'+pid+'">'+ic('mask')+_L(' Contestar</button>');
   for(const r of Engine.blockRoles(S,pid))h+='<button data-react="block" data-role="'+r+'" data-pid="'+pid+'">'+ic('shield')+' '+RN(r)+'</button>';
   return h;
 }
@@ -1104,61 +1137,61 @@ function stageHTML(pend){
   const scene=(pic,big,sub)=>'<div class="scene">'+pic+'<div><div class="big">'+big+'</div>'+(sub?'<div class="mu">'+sub+'</div>':'')+'</div></div>';
   const waiting=s=>'<p class="mu wait">'+s+'</p>';
   if(S.st==='over'){
-    return scene('<div class="em sm">'+ic('trophy')+'</div>',esc(S.winner?nm(S.winner):'Ninguém')+' venceu!','Fim de jogo.')+'<button class="pri wide" id="again">Nova partida</button>';
+    return scene('<div class="em sm">'+ic('trophy')+'</div>',esc(S.winner?nm(S.winner):_L('Ninguém'))+_L(' venceu!'),_L('Fim de jogo.'))+_L('<button class="pri wide" id="again">Nova partida</button>');
   }
   if(S.st==='turn'){
     const mine=!online||tp.id===uid;
-    let h=scene(av(tp.id),online&&mine?'Sua vez!':'Vez de '+esc(tp.name),mine&&ui.pick?esc(t.acts[ui.pick])+': em quem?':'');
-    if(!mine)return h+waiting('Aguardando '+esc(tp.name)+' jogar');
-    if(ui.pick)return h+'<div class="stack">'+S.players.filter(p=>Engine.alive(p)&&p.id!==tp.id).map(p=>'<button data-target="'+p.id+'" style="display:flex;gap:10px;align-items:center">'+av(p.id)+'<span class="nm" style="text-align:left">'+esc(p.name)+'</span>'+ic('coin')+' '+p.coins+'</button>').join('')+'<button data-cancel="1">Voltar</button></div>';
+    let h=scene(av(tp.id),online&&mine?_L('Sua vez!'):_L('Vez de ')+esc(tp.name),mine&&ui.pick?esc(t.acts[ui.pick])+_L(': em quem?'):'');
+    if(!mine)return h+waiting(_L('Aguardando ')+esc(tp.name)+_L(' jogar'));
+    if(ui.pick)return h+'<div class="stack">'+S.players.filter(p=>Engine.alive(p)&&p.id!==tp.id).map(p=>'<button data-target="'+p.id+'" style="display:flex;gap:10px;align-items:center">'+av(p.id)+'<span class="nm" style="text-align:left">'+esc(p.name)+'</span>'+ic('coin')+' '+p.coins+'</button>').join('')+_L('<button data-cancel="1">Voltar</button></div>');
     const must=tp.coins>=10;
-    if(must)h+='<p class="mu">Com 10 '+t.coin[1]+' ou mais, '+t.acts.golpe.toLowerCase()+' é obrigatório.</p>';
+    if(must)h+=_L('<p class="mu">Com 10 ')+t.coin[1]+_L(' ou mais, ')+t.acts.golpe.toLowerCase()+_L(' é obrigatório.</p>');
     h+='<div class="acts">'+Object.keys(ACTS).map(k=>{
       const off=(must&&k!=='golpe')||(ACTS[k].cost||0)>tp.coins;
-      return '<button'+(k==='golpe'&&!off?' class="pri"':'')+' data-act="'+k+'"'+(off?' disabled':'')+'><span class="e" aria-hidden="true">'+ic(x.act[k][0])+'</span><span>'+t.acts[k]+'</span>'+(ACTS[k].cost?(ACTS[k].cost>tp.coins?'<em class="cost lack">faltam '+(ACTS[k].cost-tp.coins)+'</em>':'<em class="cost">'+ACTS[k].cost+'</em>'):'')+'</button>';
+      return '<button'+(k==='golpe'&&!off?' class="pri"':'')+' data-act="'+k+'"'+(off?' disabled':'')+'><span class="e" aria-hidden="true">'+ic(x.act[k][0])+'</span><span>'+t.acts[k]+'</span>'+(ACTS[k].cost?(ACTS[k].cost>tp.coins?_L('<em class="cost lack">faltam ')+(ACTS[k].cost-tp.coins)+'</em>':'<em class="cost">'+ACTS[k].cost+'</em>'):'')+'</button>';
     }).join('')+'</div>';
-    if(!online)h+='<button class="wide" data-priv="'+tp.id+'" style="margin-top:8px">'+ic('eye')+' Ver minhas cartas</button>';
+    if(!online)h+='<button class="wide" data-priv="'+tp.id+'" style="margin-top:8px">'+ic('eye')+_L(' Ver minhas cartas</button>');
     return h;
   }
   if(S.st==='ract'||S.st==='rblock'){
     let h;
-    if(S.st==='rblock')h=scene(pt(S.block.role,curTheme()),esc(nm(S.block.by))+' bloqueia','<span class="say">Sou '+RN(S.block.role)+'!</span> Alguém contesta?');
+    if(S.st==='rblock')h=scene(pt(S.block.role,curTheme()),esc(nm(S.block.by))+_L(' bloqueia'),_L('<span class="say">Sou ')+RN(S.block.role)+_L('!</span> Alguém contesta?'));
     else{
       const what=x.verb[a.t]+(a.target?' '+esc(nm(a.target)):'');
-      h=scene(a.role?pt(a.role,curTheme()):'<div class="em sm">'+ic(x.act[a.t][0])+'</div>',esc(nm(a.by))+' quer '+what,(a.role&&S.canCh?'<span class="say">Sou '+RN(a.role)+'!</span> ':'')+(S.canCh?'Alguém reage?':'Alguém bloqueia?'));
+      h=scene(a.role?pt(a.role,curTheme()):'<div class="em sm">'+ic(x.act[a.t][0])+'</div>',esc(nm(a.by))+_L(' quer ')+what,(a.role&&S.canCh?_L('<span class="say">Sou ')+RN(a.role)+'!</span> ':'')+(S.canCh?_L('Alguém reage?'):_L('Alguém bloqueia?')));
     }
     if(online){
-      if(pend.includes(uid))return h+(sent&&sent.gid===S.gid&&sent.win===S.win?waiting('Resposta enviada. Aguardando os outros'):'<div class="stack">'+reactButtons(uid)+'</div>');
-      return h+waiting('Aguardando '+pend.map(nm).map(esc).join(', '));
+      if(pend.includes(uid))return h+(sent&&sent.gid===S.gid&&sent.win===S.win?waiting(_L('Resposta enviada. Aguardando os outros')):'<div class="stack">'+reactButtons(uid)+'</div>');
+      return h+waiting(_L('Aguardando ')+pend.map(nm).map(esc).join(', '));
     }
-    return h+pend.map(id=>'<div class="rr"><span class="who">'+av(id)+esc(nm(id))+'</span>'+reactButtons(id).replace('<button data-react="pass"','<button hidden data-react="pass"')+'</div>').join('')+'<button class="pri wide" id="allpass" style="margin-top:10px">Ninguém reage · segue o jogo</button>';
+    return h+pend.map(id=>'<div class="rr"><span class="who">'+av(id)+esc(nm(id))+'</span>'+reactButtons(id).replace('<button data-react="pass"','<button hidden data-react="pass"')+'</div>').join('')+_L('<button class="pri wide" id="allpass" style="margin-top:10px">Ninguém reage · segue o jogo</button>');
   }
   const who=S.st==='lose'?S.lose.pid:tp.id,mine=online&&who===uid;
-  const big=S.st==='lose'?(mine?'Você perde uma carta':esc(nm(who))+' perde uma carta'):(mine?'Escolha suas cartas':esc(nm(who))+' está trocando cartas');
+  const big=S.st==='lose'?(mine?_L('Você perde uma carta'):esc(nm(who))+_L(' perde uma carta')):(mine?_L('Escolha suas cartas'):esc(nm(who))+_L(' está trocando cartas'));
   let h=scene(av(who),big,'');
-  if(online)return h+(mine?'<p class="mu">'+(S.st==='lose'?'Toque abaixo na carta que vai perder.':'Marque abaixo as cartas que ficam com você.')+'</p>':waiting('Aguardando '+esc(nm(who))));
-  return h+'<button class="pri wide" data-priv="'+who+'">Passe o celular para '+esc(nm(who))+'</button>';
+  if(online)return h+(mine?'<p class="mu">'+(S.st==='lose'?_L('Toque abaixo na carta que vai perder.'):_L('Marque abaixo as cartas que ficam com você.'))+'</p>':waiting(_L('Aguardando ')+esc(nm(who))));
+  return h+'<button class="pri wide" data-priv="'+who+_L('">Passe o celular para ')+esc(nm(who))+'</button>';
 }
 function handHTML(p,flip){
   const f='';
   if(S.st==='exch'&&S.players[S.turn].id===p.id){
     const liveCards=p.cards.filter(c=>!c.dead),pool=liveCards.map(c=>c.r).concat(S.exch),need=liveCards.length;
-    return '<p class="mu">Escolha '+need+' para ficar. Toque na carta para ver a função.</p><div class="hand">'+pool.map((r,i)=>{const on=ui.sel.includes(i);return cardHTML(r,on?'sel':'','<button class="pick'+(on?' on':'')+'" data-keep="'+i+'" aria-pressed="'+on+'">'+(on?'Vai ficar':'Ficar com esta')+'</button>')}).join('')+'</div><button class="pri wide" id="keepok" style="margin-top:12px"'+(ui.sel.length===need?'':' disabled')+'>Ficar com essas</button>';
+    return _L('<p class="mu">Escolha ')+need+_L(' para ficar. Toque na carta para ver a função.</p><div class="hand">')+pool.map((r,i)=>{const on=ui.sel.includes(i);return cardHTML(r,on?'sel':'','<button class="pick'+(on?' on':'')+'" data-keep="'+i+'" aria-pressed="'+on+'">'+(on?_L('Vai ficar'):_L('Ficar com esta'))+'</button>')}).join('')+'</div><button class="pri wide" id="keepok" style="margin-top:12px"'+(ui.sel.length===need?'':' disabled')+_L('>Ficar com essas</button>');
   }
   const choosing=S.st==='lose'&&S.lose.pid===p.id;
-  return '<p class="mu">'+(choosing?'Escolha qual perder. ':'')+'Toque na carta para ver a função.</p>'+'<div class="hand">'+p.cards.map((c,i)=>cardHTML(c.r,c.dead?'dead':'',choosing&&!c.dead?'<button class="pick" data-lose="'+i+'">Perder esta</button>':'')).join('')+'</div>';
+  return '<p class="mu">'+(choosing?_L('Escolha qual perder. '):'')+_L('Toque na carta para ver a função.</p>')+'<div class="hand">'+p.cards.map((c,i)=>cardHTML(c.r,c.dead?'dead':'',choosing&&!c.dead?'<button class="pick" data-lose="'+i+_L('">Perder esta</button>'):'')).join('')+'</div>';
 }
 function renderHand(){
   const online=mode==='online',wrap=$('handwrap');
   if(S.st==='over'){
-    wrap.hidden=false;$('handtitle').textContent='Cartas de todo mundo';
+    wrap.hidden=false;$('handtitle').textContent=_L('Cartas de todo mundo');
     setHTML($('hand'),S.players.map(q=>'<p class="mu" style="margin-top:12px">'+esc(q.name)+'</p><div class="hand">'+q.cards.map(c=>cardHTML(c.r,c.dead?'dead':'')).join('')+'</div>').join(''));handKey='';return;
   }
   if(!online){wrap.hidden=true;return}
   wrap.hidden=false;
   const p=Engine.P(S,uid);
-  if(!p){$('handtitle').textContent='Você está assistindo';setHTML($('hand'),'<p class="mu">Você não está nesta partida. Na próxima você entra.</p>');return}
-  $('handtitle').textContent='Suas cartas';
+  if(!p){$('handtitle').textContent=_L('Você está assistindo');setHTML($('hand'),_L('<p class="mu">Você não está nesta partida. Na próxima você entra.</p>'));return}
+  $('handtitle').textContent=_L('Suas cartas');
   const k=S.gid+p.cards.map(c=>c.r+(c.dead?'x':'')).join()+(S.st==='exch'&&S.players[S.turn].id===uid?'e':'');
   setHTML($('hand'),handHTML(p));if(k!==handKey){handKey=k;kick($('hand'),'flip');Snd.play('card')}
 }
@@ -1168,21 +1201,25 @@ function renderPriv(){
     const q=S.players[tour.i],nx=S.players[tour.i+1],k=tour.i+(tour.open?'o':'c');
     const dots='<div class="dots">'+S.players.map((_,n)=>'<i'+(n<tour.i?' class="ok"':n===tour.i?' class="on"':'')+'></i>').join('')+'</div>';
     o.hidden=false;
-    if(!tour.open)setHTML($('privin'),dots+av(q.id)+'<h1>Passe o celular para '+esc(q.name)+'</h1><p class="mu">Antes de começar, cada um vê suas cartas.</p><div class="stack" style="margin-top:18px"><button class="pri" data-reveal="1">Sou '+esc(q.name)+' · mostrar</button></div>');
-    else setHTML($('privin'),dots+'<h1>Cartas de '+esc(q.name)+'</h1>'+handHTML(q)+'<button class="pri wide" data-tournext="1">'+(nx?'Vi · passar para '+esc(nx.name):'Vi · começar o jogo')+'</button>');
+    if(!tour.open)setHTML($('privin'),dots+av(q.id)+_L('<h1>Passe o celular para ')+esc(q.name)+_L('</h1><p class="mu">Antes de começar, cada um vê suas cartas.</p><div class="stack" style="margin-top:18px"><button class="pri" data-reveal="1">Sou ')+esc(q.name)+_L(' · mostrar</button></div>'));
+    else setHTML($('privin'),dots+_L('<h1>Cartas de ')+esc(q.name)+'</h1>'+handHTML(q)+'<button class="pri wide" data-tournext="1">'+(nx?_L('Vi · passar para ')+esc(nx.name):_L('Vi · começar o jogo'))+'</button>');
     if(tour.k!==k){const first=tour.k==null;tour.k=k;$('privin').classList.remove('flip','step');if(tour.open)kick($('privin'),'flip');else if(!first)kick($('privin'),'step')}
     return;
   }
   $('privin').classList.remove('step');
   if(mode!=='local'||!p||S.st==='over'){o.hidden=true;return}
   o.hidden=false;
-  if(!pv.open){setHTML($('privin'),av(p.id)+'<h1>Passe o celular para '+esc(p.name)+'</h1><p class="mu">Só '+esc(p.name)+' olha a tela agora.</p><div class="stack" style="margin-top:18px"><button class="pri" data-reveal="1">Sou '+esc(p.name)+' · mostrar</button><button data-closepriv="1">Voltar</button></div>');$('privin').classList.remove('flip');return}
-  setHTML($('privin'),'<h1>Cartas de '+esc(p.name)+'</h1>'+handHTML(p)+'<button class="wide" data-closepriv="1">Esconder e devolver</button>');if(pv.fresh){pv.fresh=false;kick($('privin'),'flip')}
+  if(!pv.open){setHTML($('privin'),av(p.id)+_L('<h1>Passe o celular para ')+esc(p.name)+_L('</h1><p class="mu">Só ')+esc(p.name)+_L(' olha a tela agora.</p><div class="stack" style="margin-top:18px"><button class="pri" data-reveal="1">Sou ')+esc(p.name)+_L(' · mostrar</button><button data-closepriv="1">Voltar</button></div>'));$('privin').classList.remove('flip');return}
+  setHTML($('privin'),_L('<h1>Cartas de ')+esc(p.name)+'</h1>'+handHTML(p)+_L('<button class="wide" data-closepriv="1">Esconder e devolver</button>'));if(pv.fresh){pv.fresh=false;kick($('privin'),'flip')}
 }
 
 /* ---------- ajustes ---------- */
+const logText=e=>{if(typeof e==='string')return e;const th=TH[S&&S.theme]||TH.classico,G=I18N.LOG,f=(k,o)=>(G[k]||'').replace(/\{(\w)\}/g,(m,x)=>o[x]);
+  const o={n:e.n==null?G.nobody:e.n,m:e.m,r:e.r?th.roles[e.r]:'',c:e.c!=null?e.c+' '+th.coin[e.c===1?0:1]:'',a:e.a?th.acts[e.a]:''};
+  return e.k==='act'?f('act',o)+(e.m?f('on',o):'')+(e.r?f('claims',o):'')+'.':f(e.k,o)};
+const LANGS=[['pt','Português'],['en','English'],['es','Español'],['fr','Français']];
 const cfgRow=(l,id,v,icn)=>'<label class="sl"><span>'+ic(icn)+' '+l+'<em id="'+id+'n">'+Math.round(v*100)+'</em></span><input type="range" id="'+id+'" min="0" max="100" step="5" value="'+Math.round(v*100)+'" aria-label="Volume: '+l+'"></label>';
-function renderCfg(){$('ajin').innerHTML='<h1>Ajustes</h1>'+cfgRow('Efeitos sonoros','vfx',Snd.vol,'sound')+(Mus.has?cfgRow('Música','vmus',Mus.vol,'note'):'')+'<button class="wide pri" data-cfgclose="1">Pronto</button>'}
+function renderCfg(){$('ajin').innerHTML=_L('<h1>Ajustes</h1>')+cfgRow(_L('Efeitos sonoros'),'vfx',Snd.vol,'sound')+(Mus.has?cfgRow(_L('Música'),'vmus',Mus.vol,'note'):'')+'<div class="sl"><span>'+ic('globe')+' '+_L('Idioma')+'</span><div class="lgs">'+LANGS.map(l=>'<button data-lang="'+l[0]+'"'+(l[0]===I18N.lang?' class="on"':'')+'>'+l[1]+'</button>').join('')+'</div></div>'+_L('<button class="wide pri" data-cfgclose="1">Pronto</button>')}
 function openCfg(){renderCfg();$('ajustes').hidden=false}
 document.addEventListener('input',e=>{const t=e.target;if(t.id!=='vfx'&&t.id!=='vmus')return;const v=t.value/100;$(t.id+'n').textContent=t.value;if(t.id==='vfx')Snd.vol=v;else Mus.vol=v});
 document.addEventListener('change',e=>{if(e.target.id==='vfx')Snd.play('coin')});
@@ -1194,6 +1231,7 @@ document.addEventListener('click',e=>{
   const d=b.dataset;
   if(d.flipc){b.classList.toggle('turned');Snd.play('card');return}
   if(b.id==='cfg'){Snd.play('tap');return openCfg()}
+  if(d.lang){if(d.lang!==I18N.lang){ls.set('ruse.lang',d.lang);location.reload()}return}
   if(d.cfgclose){Snd.play('tap');$('ajustes').hidden=true;return}
   if(d.tab){tab=d.tab==='regras'&&tab==='regras'?'jogo':d.tab;Snd.play('tap');return render()}
   if(d.theme){theme=d.theme;ls.set('golpe.tema',theme);Snd.play('card');return render()}
@@ -1209,13 +1247,13 @@ document.addEventListener('click',e=>{
   if(b.id==='mkroom'){room={code:newCode(),host:true,fresh:true};saveRoom();note('');connect();return render()}
   if(b.id==='joinroom'){
     const c=String($('code').value||'').toUpperCase().replace(/[^A-Z]/g,'');
-    if(c.length!==4){note('O código tem 4 letras.');return}
+    if(c.length!==4){note(_L('O código tem 4 letras.'));return}
     room={code:c,host:false};saveRoom();note('');connect();return render();
   }
   if(b.id==='leaveroom'){leaveRoom();note('');return render()}
   if(b.id==='copylink'&&room){
     const url=location.origin+location.pathname+'#sala-'+room.code;
-    const done=()=>{b.textContent='Link copiado'},no=()=>{note(url)};
+    const done=()=>{b.textContent=_L('Link copiado')},no=()=>{note(url)};
     try{navigator.clipboard.writeText(url).then(done,no)}catch(e){no()}
     return;
   }
