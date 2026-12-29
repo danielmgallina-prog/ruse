@@ -419,28 +419,20 @@ button{overflow-wrap:anywhere}
 .sl input::-webkit-slider-thumb{-webkit-appearance:none;width:36px;height:36px;border-radius:50%;background:var(--ac);border:4px solid #111;box-shadow:0 4px 0 #0006}
 .sl input::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:var(--ac);border:4px solid #111}
 .sl input:focus-visible{box-shadow:0 0 0 3px var(--ac)}
-/* abertura: o baralho de perto, no escuro. Espiral girando devagar, corte rápido, leque, e fecha.
-   Cada carta leva a conta inteira (câmera + posição) no próprio transform, sem preserve-3d: assim todo navegador desenha igual,
-   e como as cartas são planos paralelos a ordem na página já é a ordem certa de quem fica na frente. */
-#intro.dark{background:radial-gradient(120% 90% at 50% 45%,#231a3a 0%,#0c0914 62%,#050408 100%)}
-#intro.dark #introin{max-width:none;width:100%}
-.dk3{animation:dkfade 5.4s both;height:min(78vh,640px);display:grid;place-items:center;overflow:visible}
-.dk3 .spin{position:relative;width:150px;height:205px}
-.dc{position:absolute;inset:0;border-radius:16px;border:3px solid #fffffff0;overflow:hidden;background:#15121c;transform-origin:50% 50%;animation:dkc 5.4s both;will-change:transform;box-shadow:0 0 0 1px #0009}
-.dc img{display:block;width:100%;height:100%;object-fit:cover}
-.dc::after{content:"";position:absolute;inset:0;background:linear-gradient(125deg,#ffffff59 0%,#ffffff00 34%,#ffffff00 70%,#ffffff2e 100%)}
-.dkl{margin-top:0;animation:dkl .5s .5s both;position:relative;z-index:2}
+/* abertura: embaralhar simples, em 2D */
+.shf{position:relative;height:230px;display:grid;place-items:center}
+.sc{position:absolute;left:50%;top:50%;width:104px;height:144px;margin:-72px 0 0 -52px;border-radius:14px;border:4px solid #fff;outline:3px solid #000;background:repeating-linear-gradient(45deg,var(--ac) 0 9px,#121212 9px 18px);
+  animation:shin .45s cubic-bezier(.2,.9,.3,1.2) both,shf .85s calc(.4s + var(--k)*30ms) cubic-bezier(.5,0,.3,1) 2 both,shend .28s 2.36s ease-in forwards;will-change:transform}
+@keyframes shin{from{transform:translateY(-70vh) rotate(-25deg)}to{transform:translateY(calc(var(--i)*-1.6px))}}
+@keyframes shf{
+ 0%,100%{transform:translateY(calc(var(--i)*-1.6px))}
+ 24%{transform:translate(calc(var(--s)*66px),calc(var(--i)*-1.6px)) rotate(calc(var(--s)*-7deg))}
+ 44%{transform:translate(calc(var(--s)*72px),calc(var(--i)*-1.6px - 16px)) rotate(calc(var(--s)*-12deg))}
+ 72%{transform:translate(calc(var(--s)*-5px),calc(var(--i)*-1.6px + 3px)) rotate(calc(var(--s)*2deg))}
+ 86%{transform:translateY(calc(var(--i)*-1.6px - 4px))}}
+@keyframes shend{to{transform:translateY(calc(var(--i)*-1.6px - 60px)) scale(.6);opacity:0}}
+.dkl{margin-top:14px;animation:dkl .5s .3s both}
 @keyframes dkl{from{opacity:0;transform:translateY(14px)}}
-@keyframes dkfade{0%{opacity:0}4%,95%{opacity:1}100%{opacity:0}}
-@keyframes dkc{
- 0%{transform:perspective(1000px) rotate(-55deg) rotateX(74deg) rotateZ(-150deg) scale(0.3) translateY(0px) translateZ(calc((var(--i) - 15)*1px)) translateY(70px) rotateZ(calc(var(--i)*0deg)) translateY(-70px);animation-timing-function:cubic-bezier(.15,.8,.25,1)}
- 11%{transform:perspective(1000px) rotate(-30deg) rotateX(57deg) rotateZ(-50deg) scale(0.86) translateY(0px) translateZ(calc((var(--i) - 15)*23px)) translateY(70px) rotateZ(calc(var(--i)*13deg)) translateY(-70px);animation-timing-function:linear}
- 46%{transform:perspective(1000px) rotate(-22deg) rotateX(52deg) rotateZ(-5deg) scale(0.96) translateY(0px) translateZ(calc((var(--i) - 15)*25px)) translateY(70px) rotateZ(calc(var(--i)*15deg + 40deg)) translateY(-70px);animation-timing-function:cubic-bezier(.75,0,.2,1)}
- 54%{transform:perspective(1000px) rotate(8deg) rotateX(20deg) rotateZ(6deg) scale(1.08) translateY(95px) translateZ(calc(var(--i)*1.2px)) translateY(160px) rotateZ(calc((var(--i) - 15)*4.6deg)) translateY(-160px);animation-timing-function:linear}
- 88%{transform:perspective(1000px) rotate(2deg) rotateX(14deg) rotateZ(0deg) scale(1.16) translateY(105px) translateZ(calc(var(--i)*1.2px)) translateY(160px) rotateZ(calc((var(--i) - 15)*5.4deg + 5deg)) translateY(-160px);animation-timing-function:cubic-bezier(.6,0,.3,1)}
- 95%{transform:perspective(1000px) rotate(0deg) rotateX(0deg) rotateZ(0deg) scale(1) translateY(0px) translateZ(calc(var(--i)*1px)) translateY(160px) rotateZ(calc(var(--i)*0deg)) translateY(-160px);animation-timing-function:ease-in}
- 100%{transform:perspective(1000px) rotate(0deg) rotateX(0deg) rotateZ(0deg) scale(0.45) translateY(-40px) translateZ(calc(var(--i)*1px)) translateY(160px) rotateZ(calc(var(--i)*0deg)) translateY(-160px)}
-}
 .row>button:not(.wide){flex:0 0 auto;white-space:nowrap;overflow-wrap:normal;word-break:normal}.row>.wide,.row>input{flex:1 1 0;min-width:0}
 .rr{justify-content:flex-end;padding:6px 0;gap:6px 8px}.rr .who{flex:1 1 96px}.rr button{flex:0 0 auto;white-space:nowrap;padding:7px 12px}
 #allpass{position:sticky;bottom:10px;z-index:3;box-shadow:0 6px 0 #0006,0 0 0 6px var(--sf)}
@@ -1051,20 +1043,18 @@ function intro(N){
   const o=$('intro'),th=TH[N.theme]||TH.classico,n=N.players.length,base=.85,gid=N.gid;
   o.classList.remove('out');
   /* 1º ato: o baralho inteiro gira em espiral, abre em leque e fecha. 2º ato: nomes e cartas distribuídas. */
-  const rs=Object.keys(th.roles),DK=5400,NC=30;
-  $('introin').innerHTML='<div class="dk3"><div class="spin">'+Array.from({length:NC},(_,i)=>'<div class="dc" style="--i:'+i+'"><img src="img/'+N.theme+'-'+rs[(i*2+(i>>2))%rs.length]+'.webp" alt="" draggable="false"></div>').join('')+_L('</div></div><div class="ed dkl">Embaralhando</div>');
-  o.classList.add('dark');o.hidden=false;Snd.play('swish');
-  const live=()=>!o.hidden&&!o.classList.contains('out')&&$('introin').querySelector('.dk3');
-  setTimeout(()=>{if(live())Snd.play('shuffle')},350);
-  setTimeout(()=>{if(live())Snd.play('swish')},2500);
-  setTimeout(()=>{if(live())Snd.play('shuffle')},2900);
-  setTimeout(()=>{if(live())Snd.play('block')},DK-330);
+  /* embaralhar simples: o monte se divide em dois, as metades se encaixam carta a carta, duas vezes, e o monte assenta */
+  const DK=2650,NC=12;
+  $('introin').innerHTML='<div class="shf">'+Array.from({length:NC},(_,i)=>'<b class="sc" style="--i:'+i+';--s:'+(i%2?1:-1)+';--k:'+(i>>1)+'"></b>').join('')+_L('</div><div class="ed dkl">Embaralhando</div>');
+  o.hidden=false;Snd.play('swish');
+  const live=()=>!o.hidden&&!o.classList.contains('out')&&$('introin').querySelector('.shf');
+  for(const d of [400,1250])setTimeout(()=>{if(live())Snd.play('shuffle')},d);
+  setTimeout(()=>{if(live())Snd.play('block')},DK-400);
   clearTimeout(introT);introT=setTimeout(()=>intro2(N),DK);
 }
 function intro2(N){
   const o=$('intro'),th=TH[N.theme]||TH.classico,n=N.players.length,base=.85,gid=N.gid;
   if(o.hidden||o.classList.contains('out'))return;
-  o.classList.remove('dark');
   $('introin').innerHTML='<div class="logo">'+[...th.title].map(c=>'<span>'+esc(c)+'</span>').join('')+_L('</div><div class="ed">Edição ')+th.ed+'</div><div class="ipl">'+
     N.players.map((p,i)=>'<div class="ip" style="--d:'+(base+i*.16).toFixed(2)+'s"><span class="av" style="background:'+HUES[i%6]+'">'+esc(p.name[0].toUpperCase())+'</span><span class="nm">'+esc(p.name)+'</span><span class="slot"></span><span class="slot"></span></div>').join('')+
     '</div><div class="ifirst" style="--d:'+(base+n*.16+.5).toFixed(2)+'s">'+esc(N.players[N.turn].name)+_L(' começa!</div>');
@@ -1075,7 +1065,7 @@ function intro2(N){
 function endIntro(){
   const o=$('intro');if(o.hidden||o.classList.contains('out'))return;
   clearTimeout(introT);
-  o.classList.add('out');Snd.play('turn');introT=setTimeout(()=>{o.hidden=true;o.classList.remove('out');o.classList.remove('dark')},430);
+  o.classList.add('out');Snd.play('turn');introT=setTimeout(()=>{o.hidden=true;o.classList.remove('out')},430);
 }
 $('intro').addEventListener('click',endIntro);
 function moment(e){
