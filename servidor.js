@@ -34,6 +34,14 @@ http.createServer((req, res) => {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(buf);
     });
   }
+  const TYPES = { 'favicon.svg': 'image/svg+xml', 'favicon.png': 'image/png', 'icone-180.png': 'image/png', 'capa.jpg': 'image/jpeg', 'peerjs.min.js': 'text/javascript' };
+  const extra = TYPES[url.slice(1)];
+  if (extra) {
+    return fs.readFile(path.join(__dirname, url.slice(1)), (err, buf) => {
+      if (err) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'content-type': extra, 'cache-control': 'max-age=3600' }); res.end(buf);
+    });
+  }
   const img = /^\/img\/([a-z-]+\.webp)$/.exec(url);
   if (img) {
     return fs.readFile(path.join(__dirname, 'img', img[1]), (err, buf) => {

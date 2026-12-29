@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RUSE</title>
 <meta name="claude:search" content="RUSE é um jogo de cartas de blefe para 2 a 6 pessoas, no estilo do Coup, com personagens ilustrados em dois temas: o clássico de corte (Duque, Assassino, Capitão, Embaixador, Condessa) e o tema crente, de igreja (Tesoureiro, Diácono, Líder de Jovens, Missionária, Intercessora). Cada jogador entra na mesa pelo próprio celular e vê só as suas cartas, ou todos jogam num celular só, passando de mão em mão. Tem aba de regras, diário da partida, animações e efeitos sonoros.">
+<meta name="description" content="Jogo de cartas de blefe para 2 a 6 pessoas. Cada um no seu celular, sem conta e sem instalar nada.">
+<meta name="theme-color" content="#6a2cff">
+<meta property="og:type" content="website">
+<meta property="og:title" content="RUSE · jogo de blefe">
+<meta property="og:description" content="Blefe, duvide, derrube. De 2 a 6 jogadores, cada um no seu celular, sem conta e sem instalar nada.">
+<meta property="og:image" content="https://danielmgallina-prog.github.io/ruse/capa.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="https://danielmgallina-prog.github.io/ruse/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://danielmgallina-prog.github.io/ruse/capa.jpg">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="artifact-thumbnail" href="capa.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -182,8 +196,8 @@ button.card.sel::after{content:"fica"}
 
 <!-- ===== Tela particular (um celular só) e momentos ===== -->
 <style>
-.ov{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:18px;overflow:auto}
-#priv{background:var(--bg)}#priv .in{width:100%;max-width:520px;text-align:center}
+.ov{position:fixed;inset:0;z-index:10;display:flex;padding:18px;overflow:hidden auto;overscroll-behavior:contain}.ov>*{margin:auto;flex:none}
+#priv{background:var(--bg)}#priv .in{width:100%;max-width:520px;text-align:center;min-width:0}
 #priv .av{width:84px;height:84px;font-size:38px;margin:0 auto 12px;animation:pop .4s cubic-bezier(.2,.9,.3,1.4) both}
 #priv .hand{text-align:left;margin:14px 0}
 @keyframes pop{from{transform:scale(.3);opacity:0}}
@@ -379,6 +393,19 @@ button.card::after,button.card.sel::after{content:none}
 #brand{grid-column:1;justify-self:start}.tabs{grid-column:2}.bar-r{grid-column:3;justify-self:end;display:flex;gap:8px}
 .ico{display:grid;place-items:center;width:42px;height:42px;min-height:42px;border-radius:50%;transition:background-color .25s,transform .14s}
 .ico[aria-selected=true]{background:var(--ac)}.ico[aria-selected=true] .ic{color:var(--act)}
+/* ---- telas estreitas: nada empurra a página para o lado ---- */
+html,body{overflow-x:clip;max-width:100%}
+#players,.stack,.ipl,.cell{grid-template-columns:minmax(0,1fr)}
+.hand,.acts,.modes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pl,.ip,.rr .who,.scene>div,.acts button>span:not(.e){min-width:0}
+.rr .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scene .big,#priv h1,.ifirst,#moment .t{overflow-wrap:anywhere}
+.acts button>span:not(.e){overflow-wrap:normal;hyphens:auto;line-height:1.15}
+button{overflow-wrap:anywhere}
+.card b{font-size:clamp(13px,4.4vw,18px);overflow-wrap:anywhere}
+.ip .nm{flex:1}
+@media (max-width:420px){.acts button{padding:8px 8px;gap:7px;font-size:14.5px}.acts .e{width:32px;height:32px;font-size:18px;border-radius:11px}}
+@media (max-width:350px){.acts button{padding:8px 6px;gap:5px;font-size:13px}.acts .e{width:28px;height:28px;font-size:16px}.slot{width:24px;height:31px}.pl{gap:6px}.modes button{font-size:16px}}
 </style>
 
 <script id="engine">
@@ -600,6 +627,7 @@ const HUES=['#d6336c','#1c7ed6','#2f9e44','#e8590c','#7048e8','#0c8599'];
 
 let mode=null,tab='jogo',theme=ls.get('golpe.tema')==='crente'?'crente':'classico';
 let S=null,ui={},prevCoins={},stageKey='',handKey='';
+let inflight=0,lastG=null;
 let db=null,net=null,uid=null,gameRef=null,lobby=[],reacts={},sent=null,joined=false,subbed=false,chain=Promise.resolve();
 let localNames=['','','','','',''];
 let room=null;            // site público: {code,host} da sala em que este aparelho está
@@ -658,7 +686,7 @@ function render(){
   document.documentElement.dataset.dir=!moved?'':was[0]!==tab?'tab':(ORDER[scr]<ORDER[was[1]]?'back':'fwd');
   lastScreen=key;
   if(moved)Snd.play('swish');
-  if(moved&&document.startViewTransition&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)){document.startViewTransition(()=>paint(false));return}
+  if(moved&&document.startViewTransition&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)){try{const vt=document.startViewTransition(()=>paint(false));for(const p of [vt.ready,vt.finished,vt.updateCallbackDone])if(p&&p.catch)p.catch(()=>{})}catch(e){paint(moved)}return}
   paint(moved);
 }
 function paint(enter){
@@ -746,7 +774,9 @@ function loadPeer(){
   return new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='peerjs.min.js';sc.onload=()=>window.Peer?ok():no();sc.onerror=no;document.head.appendChild(sc)});
 }
 function p2pDB(code,host,onState){
-  const store={},subs=new Set(),conns=new Set(),key='ruse.host.'+code;let ready=false,link=null,dead=false,met=false;
+  const store={},subs=new Set(),conns=new Set(),key='ruse.host.'+code;let ready=false,link=null,dead=false,met=false,heard=0;const waiting=[];
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const settle=()=>{for(let i=waiting.length-1;i>=0;i--){const w=waiting[i];if(w.m.op==='set'?same(store[w.m.path],w.m.data):!(w.m.path in store)){clearTimeout(w.t);waiting.splice(i,1);w.ok()}}};
   const fire=()=>subs.forEach(f=>f());
   const snap=p=>({id:p.split('/').pop(),exists:p in store,data:()=>store[p],metadata:{fromCache:false}});
   const sub=g=>{subs.add(g);g()};
@@ -758,8 +788,8 @@ function p2pDB(code,host,onState){
   const dial=()=>{
     if(dead)return;
     link=peer.connect(roomId(code),{reliable:true,serialization:'json'});
-    link.on('open',()=>{met=true;onState('ok')});
-    link.on('data',m=>{if(m&&m.t==='store'&&m.store&&typeof m.store==='object'){for(const k in store)delete store[k];Object.assign(store,m.store);ready=true;fire()}});
+    link.on('open',()=>{met=true;heard=Date.now();onState('ok')});
+    link.on('data',m=>{heard=Date.now();if(m&&m.t==='store'&&m.store&&typeof m.store==='object'){for(const k in store)delete store[k];Object.assign(store,m.store);ready=true;settle();fire()}});
     link.on('close',()=>{if(dead)return;onState('lost');setTimeout(dial,2500)});
   };
   peer.on('open',()=>{if(host){ready=true;onState('ok');fire()}else dial()});
@@ -767,7 +797,7 @@ function p2pDB(code,host,onState){
     if(!host)return;
     conns.add(c);
     c.on('open',()=>c.send({t:'store',store}));
-    c.on('data',m=>{if(valid(m)){apply(m);cast();fire()}});
+    c.on('data',m=>{if(m&&m.t==='ping'){if(c.open)c.send({t:'pong'});return}if(valid(m)){apply(m);cast();fire()}});
     c.on('close',()=>conns.delete(c));c.on('error',()=>conns.delete(c));
   });
   peer.on('error',e=>{
@@ -776,9 +806,17 @@ function p2pDB(code,host,onState){
     onState(t==='unavailable-id'?'taken':t==='peer-unavailable'?'nohost':'error');
   });
   peer.on('disconnected',()=>{if(!dead)try{peer.reconnect()}catch(e){}});
+  addEventListener('visibilitychange',()=>{if(dead||document.hidden)return;if(peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch(e){}if(!host&&met&&!(link&&link.open))dial()});
+  if(!host)setInterval(()=>{
+    if(dead||!link||!link.open)return;
+    if(Date.now()-heard>13000){try{link.close()}catch(e){}return}   // mesa muda há tempo demais: derruba e religa
+    try{link.send({t:'ping'})}catch(e){}
+  },5000);
   const write=m=>{
-    if(!host&&!(link&&link.open))return Promise.reject({code:'unavailable'});
-    apply(m);fire();if(host)cast();else link.send(m);return Promise.resolve();
+    if(host){apply(m);fire();cast();return Promise.resolve()}
+    if(!(link&&link.open))return Promise.reject({code:'unavailable'});
+    apply(m);fire();link.send(m);
+    return new Promise((ok,no)=>{const w={m,ok,t:setTimeout(()=>{const i=waiting.indexOf(w);if(i>=0)waiting.splice(i,1);no({code:'unavailable'})},5000)};waiting.push(w)});
   };
   return {doc:p=>({set:d=>write({op:'set',path:p,data:d}),delete:()=>write({op:'del',path:p}),onSnapshot:f=>sub(()=>{if(ready)f(snap(p))})}),
     collection:c=>({onSnapshot:f=>sub(()=>{if(ready)f({docs:Object.keys(store).filter(k=>k.startsWith(c+'/')).map(snap)})})}),
@@ -787,7 +825,7 @@ function p2pDB(code,host,onState){
 const newCode=()=>Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random()*24)]).join('');
 const saveRoom=()=>ls.set('ruse.sala',room?JSON.stringify({code:room.code,host:room.host}):'');
 function leaveRoom(){
-  if(db&&db.close)db.close();
+  if(db&&db.close)db.close();inflight=0;lastG=null;
   db=null;gameRef=null;subbed=false;lobby=[];reacts={};joined=false;sent=null;S=null;room=null;saveRoom();
   try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
 }
@@ -809,8 +847,12 @@ function note(t){$('lobbynote').textContent=t||'';$('gamenote').textContent=t||'
 const denied='Você está aqui só como leitor. Peça para quem criou a página te convidar como Editor.';
 function fail(e){note(e&&e.code==='invalid_argument'?denied:'Não consegui salvar agora. Tente de novo.')}
 const myId=()=>{let id=ls.get('golpe.id');if(!id){id='j'+Math.random().toString(36).slice(2,12);ls.set('golpe.id',id)}return id};
+let netReady=Promise.resolve();
 async function connect(){
-  if(subbed)return;
+  await netReady;
+  if(subbed||mode!=='online')return;
+  if(net==='p2p'&&!room)try{const r=JSON.parse(ls.get('ruse.sala')||'null');if(r&&/^[A-Z]{4}$/.test(r.code))room={code:r.code,host:!!r.host}}catch(x){}
+  render();
   if(net==='p2p'&&!room)return;
   note('Conectando à mesa…');
   const slow=setTimeout(()=>note('Ainda não consegui conectar. Confira a internet ou o Wi‑Fi.'),10000);
@@ -835,8 +877,9 @@ async function connect(){
   gameRef.onSnapshot(snap=>{
     ready(snap);
     const g=snap.exists?snap.data():null;
-    if(!g||g.phase!=='play'){S=null}
-    else if(!S||S.gid!==g.gid||g.v>S.v){setState(g)}
+    lastG=g;
+    if(!g||g.phase!=='play'){if(!inflight)S=null}
+    else if(!S||S.gid!==g.gid||g.v>S.v||(!inflight&&g.v!==S.v)){setState(g)}
     render();fold();
   },dead);
   db.collection('golpe-jogadores').onSnapshot(q=>{
@@ -868,8 +911,12 @@ function join(){
   db.doc('golpe-jogadores/'+uid).set({name,t:mine?mine.t:Date.now()}).catch(fail);
 }
 function save(N){
-  setState(N);render();
-  chain=chain.then(()=>gameRef.set(N)).then(()=>{if($('gamenote').textContent.startsWith('Não'))note('')},fail);
+  setState(N);render();inflight++;
+  chain=chain.then(()=>gameRef.set(N)).then(()=>{inflight--;if($('gamenote').textContent.startsWith('Não'))note('')},e=>{
+    inflight--;fail(e);
+    // a gravação não chegou: volta para o que a mesa realmente tem
+    if(S===N){const g=lastG;S=g&&g.phase==='play'?g:null;render();fold()}
+  });
 }
 /* Quem está com a vez de decidir junta as respostas dos outros e grava o estado. */
 function fold(){
@@ -918,7 +965,8 @@ function intro(N){
   clearTimeout(introT);introT=setTimeout(endIntro,(base+n*.16+1.9)*1000);
 }
 function endIntro(){
-  const o=$('intro');clearTimeout(introT);if(o.hidden||o.classList.contains('out'))return;
+  const o=$('intro');if(o.hidden||o.classList.contains('out'))return;
+  clearTimeout(introT);
   o.classList.add('out');Snd.play('turn');introT=setTimeout(()=>{o.hidden=true;o.classList.remove('out')},430);
 }
 $('intro').addEventListener('click',endIntro);
@@ -1090,9 +1138,9 @@ document.addEventListener('click',e=>{
   if(d.theme){theme=d.theme;ls.set('golpe.tema',theme);Snd.play('card');return render()}
   if(d.go){
     Snd.play('tap');
-    if(d.go==='home'){mode=null;S=null}
-    else{mode=d.go;S=null;
-      if(mode==='online'){$('myname').value=$('myname').value||ls.get('golpe.name')||'';if(net==='p2p'&&!room)try{const r=JSON.parse(ls.get('ruse.sala')||'null');if(r&&/^[A-Z]{4}$/.test(r.code))room={code:r.code,host:!!r.host}}catch(x){}connect()}
+    if(d.go==='home'){mode=null;S=null;ls.set('ruse.modo','')}
+    else{mode=d.go;S=null;ls.set('ruse.modo',mode);
+      if(mode==='online'){$('myname').value=$('myname').value||ls.get('golpe.name')||'';connect()}
       else{try{const s=ls.get('golpe.local');if(s)S=JSON.parse(s)}catch(x){S=null}}
     }
     return render();
@@ -1142,8 +1190,11 @@ function start(saved){
   for(const el of document.querySelectorAll('[data-ic]'))el.innerHTML=ic(el.dataset.ic);
   try{const n=JSON.parse(ls.get('golpe.names')||'null');if(Array.isArray(n))localNames=n.map(clean)}catch(e){}
   if(saved&&saved.theme&&TH[saved.theme])theme=saved.theme;
+  const last=ls.get('ruse.modo');
   if(saved&&saved.mode==='local'&&saved.S){mode='local';S=saved.S}
   else if(saved&&saved.mode==='online'){mode='online';$('myname').value=ls.get('golpe.name')||'';connect()}
+  else if(!(saved&&saved.mode)&&last==='local'){try{const g=JSON.parse(ls.get('golpe.local')||'null');if(g&&g.phase==='play'){mode='local';S=g}}catch(e){}}
+  else if(!(saved&&saved.mode)&&last==='online'&&!/^#sala-/.test(location.hash||'')){mode='online';$('myname').value=ls.get('golpe.name')||'';connect()}
   render();
 }
 const hot=window.claude&&window.claude.hot;
@@ -1151,11 +1202,11 @@ const hot=window.claude&&window.claude.hot;
 function openHashRoom(){
   const m=/^#sala-([A-Za-z]{4})$/.exec(location.hash||'');
   if(!m||net!=='p2p'||room||S)return;
-  room={code:m[1].toUpperCase(),host:false};saveRoom();mode='online';$('myname').value=ls.get('golpe.name')||'';connect();render();
+  room={code:m[1].toUpperCase(),host:false};saveRoom();mode='online';ls.set('ruse.modo','online');$('myname').value=ls.get('golpe.name')||'';connect();render();
 }
 if(!(window.claude&&window.claude.use)){
   if(/^https?:$/.test(location.protocol)&&typeof fetch==='function')
-    fetch('api/ping').then(r=>r.ok?r.json():null).then(j=>{net=j&&j.golpe?'lan':'p2p'},()=>{net='p2p'}).then(()=>{stageKey='';openHashRoom();render()});
+    netReady=fetch('api/ping').then(r=>r.ok?r.json():null).then(j=>{net=j&&j.golpe?'lan':'p2p'},()=>{net='p2p'}).then(()=>{stageKey='';openHashRoom();render()});
   else net='p2p';
 }
 addEventListener('hashchange',openHashRoom);
